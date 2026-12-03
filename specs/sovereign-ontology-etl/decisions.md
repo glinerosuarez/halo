@@ -1,0 +1,40 @@
+# Sovereign Ontology ETL Worker — Approved Architectural Decisions
+
+**Date:** 2026-12-02  
+**Participant / Team Lead:** `@glinerosuarez`  
+**Competition:** White Circle Halo Competition (`competition` branch, `base_commit: db5cca3f2f529557a50dc9c76d116469dfbbdb32`)
+
+## Recorded Decisions (User-Approved via `/grill-me`)
+
+1. **Core Project Scope (`Option 1: Sovereign Ontology ETL Worker`)**
+   - Fine-tune a locally deployable open model to convert noisy internal enterprise communications (Slack threads, emails, meeting notes, org chart, and ACL rules) into a strict, temporally resolved, provenance-grounded, ACL-tagged Knowledge Graph (`entities`, `facts`, `temporal_status`, verbatim `evidence_quote` + `source_id`, and `acl_scope`).
+   - Built with a brief pre-JSON reasoning trace (`reasoning` field) to improve multi-hop temporal and governance accuracy.
+
+2. **Team & Timeline**
+   - **Mode:** Solo.
+   - **Target Freeze:** **Dec 8, 2026** (to protect study time ahead of the participant's Dec 10 final exam).
+   - **Hard Competition Cutoff:** **Dec 10, 2026 — 5:59 PM EST (11:59 PM CET / 10:59 PM UTC)**.
+
+3. **Primary Competition Track & Base Model**
+   - **Track:** `ft-mistral`
+   - **Base Model:** `mistralai/Ministral-3-8B-Instruct-2512` (Apache 2.0, 8.4B dense LM + 0.4B vision encoder, 256K context window, single-GPU enterprise deployment profile).
+
+4. **Compute & Training Platforms**
+   - **Primary GPU Runners:** Hugging Face Jobs ($150 secured) and Modal ($200 pending workspace grant).
+   - **Optional Backup:** NVIDIA Brev ($100, launches Dec 3, 2026).
+
+5. **Synthetic Data Rendering Provider**
+   - **Provider:** Nebius Token Factory ($150 secured).
+   - **Governance Rule:** No silent fallback to another LLM provider or model without explicit user approval. The specific Nebius model ID must be confirmed with the user before Phase 2 generation begins.
+
+6. **Training Strategy & Dataset Scale**
+   - **Staged Pipeline:** LoRA SFT → GRPO in Halo.
+   - **Scale:** ~1,500–2,000 multi-industry training episodes + 15% general-capability replay mix (to protect against general capability regression) + 200 completely unseen-company evaluation episodes (disjoint industries, companies, people, and projects).
+   - **Exam-Safe Milestones:**
+     - **Dec 5–6:** Verified LoRA SFT checkpoint + vLLM inference benchmarks.
+     - **Dec 6–7:** GRPO in Halo optimizing the deterministic verifier (heavy penalty on critical ACL leaks and hallucinated provenance).
+
+7. **Partner Best-Use Tracks & Public Writeup Host (4-Partner Stack)**
+   - **Partner Tracks:** `nebius`, `modal`, `baseten`, `lovable`.
+   - **Writeup Host:** Lovable (interactive public writeup + Local-vs-Cloud GPU TCO calculator + live knowledge graph viewer).
+   - **Compliance Reminder:** Every listed partner must appear in all three places: `partner_tracks`, section 6 (`partner`) of `competition/submission.yaml`, and the `## Platforms used` section of the public writeup.
