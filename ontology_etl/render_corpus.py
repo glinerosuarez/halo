@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -83,6 +84,7 @@ def request_render(blueprint: EpisodeBlueprint, *, model: str, key: str, timeout
         "response_format": {"type": "json_object"},
         "temperature": 0.7,
         "max_tokens": 4096,
+        "reasoning_effort": "none",
     }
     request = urllib.request.Request(
         API_URL,
@@ -146,9 +148,9 @@ def main() -> None:
     if args.dry_run:
         blueprint = generate_blueprint(split, seed_base, 0)
         prompt_chars = sum(len(m["content"]) for m in build_nebius_render_prompt(blueprint))
-        print(
+        sys.stdout.write(
             f"model={args.model} split={split} count={args.count} "
-            f"first_episode={blueprint.episode_id} prompt_chars={prompt_chars}"
+            f"first_episode={blueprint.episode_id} prompt_chars={prompt_chars}\n"
         )
         return
 
@@ -156,7 +158,7 @@ def main() -> None:
     output_dir = args.output_dir / split
     output_dir.mkdir(parents=True, exist_ok=True)
     metadata_path = output_dir / "render_metadata.json"
-    metadata = {"model": args.model, "seed_base": seed_base, "api_url": API_URL}
+    metadata = {"model": args.model, "seed_base": seed_base, "api_url": API_URL, "prompt_version": 3}
     if metadata_path.exists():
         if json.loads(metadata_path.read_text()) != metadata:
             raise ValueError(f"Rendering settings differ from existing corpus: {metadata_path}")
@@ -173,13 +175,14 @@ def main() -> None:
                 or existing.ground_truth != blueprint.ground_truth
             ):
                 raise ValueError(f"Existing episode does not match current blueprint: {path}")
-            print(f"skip {path}")
+            sys.stdout.write(f"skip {path}\n")
             continue
         episode = render_with_retries(blueprint, model=args.model, key=key)
         temp_path = path.with_suffix(".tmp")
         temp_path.write_text(episode.model_dump_json(indent=2) + "\n")
         temp_path.replace(path)
-        print(f"saved {path}", flush=True)
+        sys.stdout.write(f"saved {path}\n")
+        sys.stdout.flush()
 
 
 if __name__ == "__main__":

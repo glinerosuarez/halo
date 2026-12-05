@@ -82,8 +82,9 @@ def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, st
         "2. For every non-distractor fact listed under `facts`, you MUST embed the exact "
         "`evidence_quote` string verbatim (character-for-character) inside that artifact's `body`.\n"
         "3. Use the specified `actor_alias` naturally instead of repeating full formal names.\n"
-        "4. Add realistic workplace context, greetings, and conversational flow around each quote "
-        "without introducing extra business facts, budgets, dates, or HR/executive claims.\n"
+        "4. Add only greetings, sign-offs, and neutral connective words around the required quotes. "
+        "Do not add any new claim about ownership, scope, status, dates, money, approvals, or decisions, "
+        "even if it seems implied by a quote.\n"
         "5. For distractor items, write realistic casual chatter containing no project, client, budget, HR, or exec facts."
     )
 
