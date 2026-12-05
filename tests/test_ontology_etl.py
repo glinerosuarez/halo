@@ -13,16 +13,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+import ontology_etl.render_corpus as renderer  # noqa: E402
 from ontology_etl import (  # noqa: E402
     OntologyExtractionOutput,
     build_extraction_messages,
+    build_nebius_audit_prompt,
     build_nebius_render_prompt,
     generate_blueprint,
     render_deterministic_fixture,
     verify_episode,
 )
-from ontology_etl.render_corpus import assemble_episode, verify_existing_episode  # noqa: E402
-from ontology_etl.render_styles import DISTRACTOR_CHOICE, STYLE_TEMPLATES  # noqa: E402
+from ontology_etl.render_corpus import parse_audit_response, validate_saved_draft  # noqa: E402
 
 
 def _perfect_json_for_episode(episode) -> str:
@@ -262,88 +263,72 @@ def test_prompt_builders_include_required_context() -> None:
     assert len(render_msgs) == 2
     assert bp.org_chart.company_name in render_msgs[1]["content"]
     assert "evidence_quotes" in render_msgs[1]["content"]
-    assert "Do not write message bodies" in render_msgs[0]["content"]
+    assert "complete body string" in render_msgs[0]["content"]
+    audit_msgs = build_nebius_audit_prompt(bp, {art.source_id: art.body for art in episode.artifacts})
+    assert "unlabeled claims" in audit_msgs[0]["content"]
+    assert bp.fact_render_instructions[0]["source_id"] in audit_msgs[1]["content"]
 
 
-def test_rendered_episode_uses_only_approved_surface_forms() -> None:
-    blueprint = generate_blueprint("train", seed=88, episode_num=7)
-    choices = {
-        spec["source_id"]: (
-            {"distractor": DISTRACTOR_CHOICE}
-            if spec["is_distractor"]
-            else {"style": "update"}
-            if spec["medium"] in {"slack", "email"}
-            else {"style": "summary"}
-            if spec["medium"] == "meeting_note"
-            else {"style": "brief"}
-        )
-        for spec in blueprint.fact_render_instructions
-    }
-    rendered = assemble_episode(blueprint, json.dumps(choices))
-    assert rendered.ground_truth == blueprint.ground_truth
-    verify_existing_episode(blueprint, rendered)
-    by_source = {artifact.source_id: artifact for artifact in rendered.artifacts}
-    for spec in blueprint.fact_render_instructions:
-        body = by_source[spec["source_id"]].body
-        if spec["is_distractor"]:
-            assert body == spec["distractor_text"]
-        else:
-            assert all(body.count(fact["evidence_quote"]) == 1 for fact in spec["facts"])
-            assert body.startswith(("Quick update:", "Hi ", "Summary:", "Call transcript"))
-
-    source = blueprint.fact_render_instructions[0]["source_id"]
-    choices[source] = {"style": "update", "body": "Julian approved a new budget"}
-    with pytest.raises(ValueError, match="Invalid style choice"):
-        assemble_episode(blueprint, json.dumps(choices))
-
-    choices[source] = "Julian approved a new budget"
-    with pytest.raises(ValueError, match="must be a JSON object"):
-        assemble_episode(blueprint, json.dumps(choices))
-
-    choices[source] = {"style": "invented style"}
-    with pytest.raises(ValueError, match="Invalid style choice"):
-        assemble_episode(blueprint, json.dumps(choices))
-
-    del choices[source]
-    with pytest.raises(ValueError, match="Source IDs differ"):
-        assemble_episode(blueprint, json.dumps(choices))
-
-
-def test_saved_episode_with_invented_claim_cannot_be_reused() -> None:
+def test_saved_draft_requires_complete_review_packet() -> None:
     blueprint = generate_blueprint("train", seed=1000, episode_num=0)
-    choices = {
-        spec["source_id"]: {"distractor": DISTRACTOR_CHOICE} if spec["is_distractor"] else {"style": "plain"}
-        for spec in blueprint.fact_render_instructions
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    meeting = next(spec for spec in blueprint.fact_render_instructions if spec["medium"] == "meeting_note")
+    bodies[meeting["source_id"]] = (
+        "Meeting recap\n\n"
+        + "\n".join(f"- {fact['evidence_quote']}" for fact in meeting["facts"])
+        + "\n\nThanks for joining."
+    )
+    draft = {
+        "episode_id": blueprint.episode_id,
+        "split": blueprint.split,
+        "model": "test",
+        "review_status": "pending_manual_review",
+        "blueprint": blueprint.model_dump(),
+        "bodies": bodies,
+        "quote_issues": {},
+        "audit_findings": {source_id: [] for source_id in bodies},
+        "audit_error": None,
     }
-    for spec in blueprint.fact_render_instructions:
-        if not spec["is_distractor"] and spec["medium"] == "email":
-            choices[spec["source_id"]] = {"style": "brief"}
-        elif not spec["is_distractor"] and spec["medium"] == "meeting_note":
-            choices[spec["source_id"]] = {"style": "notes"}
-        elif not spec["is_distractor"] and spec["medium"] == "call_transcript":
-            choices[spec["source_id"]] = {"style": "brief"}
-    episode = assemble_episode(blueprint, json.dumps(choices))
-    episode.artifacts[0].body += " Julian approved an extra budget."
-    with pytest.raises(ValueError, match="outside approved surface forms"):
-        verify_existing_episode(blueprint, episode)
+    validate_saved_draft(blueprint, draft, model="test")
+    assert draft["bodies"][meeting["source_id"]].startswith("Meeting recap")
+
+    draft["audit_error"] = "truncated audit"
+    with pytest.raises(ValueError, match="incomplete claim audit"):
+        validate_saved_draft(blueprint, draft, model="test")
+    draft["audit_error"] = None
+    draft["bodies"][meeting["source_id"]] = "The meeting happened, but its evidence is absent."
+    with pytest.raises(ValueError, match="stale quote review"):
+        validate_saved_draft(blueprint, draft, model="test")
 
 
-def test_all_approved_styles_preserve_quotes_without_model_prose() -> None:
+def test_claim_audit_parses_unplanned_statements() -> None:
     blueprint = generate_blueprint("train", seed=1000, episode_num=0)
-    for medium, styles in STYLE_TEMPLATES.items():
-        for style in styles:
-            choices = {
-                spec["source_id"]: (
-                    {"distractor": DISTRACTOR_CHOICE}
-                    if spec["is_distractor"]
-                    else {"style": style if spec["medium"] == medium else next(iter(STYLE_TEMPLATES[spec["medium"]]))}
-                )
-                for spec in blueprint.fact_render_instructions
-            }
-            episode = assemble_episode(blueprint, json.dumps(choices))
-            by_source = {artifact.source_id: artifact for artifact in episode.artifacts}
-            for spec in blueprint.fact_render_instructions:
-                if spec["medium"] == medium and not spec["is_distractor"]:
-                    body = by_source[spec["source_id"]].body
-                    for fact in spec["facts"]:
-                        assert body.count(fact["evidence_quote"]) == 1
+    clean = {spec["source_id"]: {"unsupported_claims": []} for spec in blueprint.fact_render_instructions}
+    findings = parse_audit_response(blueprint, json.dumps(clean))
+    assert all(not claims for claims in findings.values())
+
+    clean["art_03"] = {"unsupported_claims": ["The board review is on track"]}
+    findings = parse_audit_response(blueprint, json.dumps(clean))
+    assert findings["art_03"] == ["The board review is on track"]
+
+    clean["art_03"] = {"unsupported_claims": "none"}
+    with pytest.raises(ValueError, match="Invalid claim audit"):
+        parse_audit_response(blueprint, json.dumps(clean))
+
+
+def test_draft_preserves_variety_and_reports_claims(monkeypatch) -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {art.source_id: art.body for art in fixture.artifacts}
+    bodies["art_03"] += " The board review is on track."
+    audit = {source_id: [] for source_id in bodies}
+    audit["art_03"] = ["The board review is on track."]
+    responses = iter([json.dumps(bodies), json.dumps(audit)])
+    monkeypatch.setattr(renderer, "request_completion", lambda *args, **kwargs: next(responses))
+
+    draft = renderer.generate_draft(blueprint, model="test", key="test")
+    assert draft["review_status"] == "pending_manual_review"
+    assert draft["quote_issues"] == {}
+    assert draft["audit_findings"]["art_03"] == ["The board review is on track."]
+    assert draft["bodies"]["art_03"].endswith("The board review is on track.")

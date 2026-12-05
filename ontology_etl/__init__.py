@@ -1,6 +1,6 @@
 """Sovereign Ontology ETL package for procedural generation, prompting, and verification."""
 
-from ontology_etl.prompts import build_extraction_messages, build_nebius_render_prompt
+from ontology_etl.prompts import build_extraction_messages, build_nebius_audit_prompt, build_nebius_render_prompt
 from ontology_etl.schema import (
     ACLRule,
     ACLScope,
@@ -43,6 +43,7 @@ __all__ = [
     "TemporalStatus",
     "VerificationResult",
     "build_extraction_messages",
+    "build_nebius_audit_prompt",
     "build_nebius_render_prompt",
     "generate_blueprint",
     "parse_extraction_output",

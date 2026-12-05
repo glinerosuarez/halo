@@ -44,3 +44,5 @@
 - Routine workplace material belongs in the model's input even when it produces no ontology fact. Examples include service anniversaries, social events, facility notices, and unrelated documentation digests.
 - One canonical fact may cite several independent artifacts. The output retains a primary citation and lists other source-and-quote pairs in `supporting_evidence`; repeated messages do not create duplicate facts.
 - Dataset quality is a gate before large-scale rendering or training. Pilot episodes should be inspected for realistic variety, correct fact boundaries, evidence integrity, and split leakage.
+- Freeform Nebius outputs are draft review packets, not training episodes. Exact-quote and claim audits identify issues, but human review decides whether extra material is background context, a new labeled fact, or an error to remove.
+- The current blueprint still repeats one launch/budget/HR storyline across episodes. Before scaling, vary the company situation, event sequence, artifact mix, graph shape, and fact density, then inspect held-out episodes for repeated patterns.

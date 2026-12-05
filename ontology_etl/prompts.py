@@ -1,10 +1,9 @@
-"""Prompt builders for ontology extraction and Nebius style selection."""
+"""Prompt builders for ontology extraction and synthetic artifact rendering."""
 
 from __future__ import annotations
 
 import json
 
-from ontology_etl.render_styles import DISTRACTOR_CHOICE, STYLE_TEMPLATES
 from ontology_etl.schema import CompanyOrgChart, EnterpriseArtifact, EpisodeBlueprint
 
 _EXTRACTION_SYSTEM_PROMPT = """You are a Sovereign Ontology ETL engine converting internal enterprise communications into a strict, auditable JSON Knowledge Graph.
@@ -75,28 +74,49 @@ def build_extraction_messages(
 
 
 def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, str]]:
-    """Ask Nebius to choose approved surface forms for each artifact."""
+    """Ask Nebius to write varied artifacts while preserving the planned claims."""
     system_prompt = (
-        "Choose an approved presentation style for each workplace artifact. "
-        "Return ONLY one JSON object mapping every source_id to one choice object. "
-        'For a factual artifact return exactly {"style": "<allowed style ID>"}. '
-        'For a distractor return exactly {"distractor": "<allowed distractor ID>"}. '
-        "Do not write message bodies, facts, explanations, or extra fields. "
-        "The application inserts the fixed evidence quotes and assembles the final text."
+        "Write realistic internal communications for a fictional company. Return ONLY one JSON object "
+        "mapping every source_id to its complete body string. Vary structure and voice by medium: Slack "
+        "threads, emails, meeting notes, call transcripts, and documents should read differently. "
+        "For each factual artifact, include every evidence_quote verbatim exactly once. You may add natural "
+        "greetings, questions, reactions, and connective prose, but add NO new assertion about ownership, "
+        "approvals, scope, status, dates, money, policy, decisions, commitments, or required actions. "
+        "Do not invent earlier discussions, reasons for a change, resource constraints, vendor/client roles, "
+        "ticket watchers, or follow-up tasks. Do not describe a client as a vendor. "
+        "Do not infer an approver or decision-maker from the sender or recipients. For background artifacts, "
+        "preserve the supplied topic and information while varying its wording and format; do not add "
+        "business claims. Keep the chronological story consistent."
     )
 
     render_spec = {
         "company_name": blueprint.org_chart.company_name,
         "industry": blueprint.org_chart.industry,
-        "style_options": {medium: list(styles) for medium, styles in STYLE_TEMPLATES.items()},
-        "distractor_options": [DISTRACTOR_CHOICE],
+        "known_entities": [
+            {"name": entity.canonical_name, "type": entity.entity_type} for entity in blueprint.ground_truth.entities
+        ],
+        "employees": [
+            {
+                "id": employee.id,
+                "name": employee.full_name,
+                "aliases": employee.aliases,
+                "title": employee.title,
+                "department": employee.department,
+            }
+            for employee in blueprint.org_chart.employees
+        ],
         "artifacts": [
             {
                 "source_id": spec["source_id"],
+                "timestamp": spec["timestamp"],
                 "medium": spec["medium"],
                 "channel_or_subject": spec["channel_or_subject"],
+                "sender_id": spec["sender_id"],
+                "sender_label": spec.get("sender_label", ""),
+                "recipient_ids": spec["recipient_ids"],
                 "is_distractor": spec["is_distractor"],
                 "evidence_quotes": [fact["evidence_quote"] for fact in spec["facts"]],
+                "background_text": spec.get("distractor_text", ""),
             }
             for spec in blueprint.fact_render_instructions
         ],
@@ -106,6 +126,48 @@ def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, st
         {"role": "system", "content": system_prompt},
         {
             "role": "user",
-            "content": f"Choose one permitted option per artifact:\n```json\n{json.dumps(render_spec, indent=2)}\n```",
+            "content": f"Write the complete body for every artifact:\n```json\n{json.dumps(render_spec, indent=2)}\n```",
         },
+    ]
+
+
+def build_nebius_audit_prompt(blueprint: EpisodeBlueprint, bodies: dict[str, str]) -> list[dict[str, str]]:
+    """Ask for an independent claim audit of generated artifact bodies."""
+    system_prompt = (
+        "You audit a synthetic company dataset for unlabeled claims. Return ONLY a JSON object mapping "
+        'every source_id to ["exact offending text", ...]. Every listed string must be copied from that '
+        "source's generated body, not from the planned background text or your own paraphrase. "
+        "List every statement in the generated body that is not entailed by that artifact's planned "
+        "evidence_quotes or background_text. Include implied actors, approvals, status, dates, money, "
+        "policy, decisions, commitments, and required actions. A sender, recipient, subject, or company "
+        "name is context, not proof of an action. For example, 'on track', 'Julian approved', and "
+        "'Update Jira tickets' are unsupported unless explicitly planned. Also flag invented previous "
+        "discussions, resource explanations, watcher status, and calling a CLIENT a vendor. "
+        "Headers, dates, sender names, and participant names copied from supplied artifact metadata are "
+        "permitted. Ignore greetings, sign-offs, "
+        "and neutral connective wording. Be strict; an empty list means the body adds no claims."
+    )
+    audit_spec = [
+        {
+            "source_id": spec["source_id"],
+            "medium": spec["medium"],
+            "timestamp": spec["timestamp"],
+            "channel_or_subject": spec["channel_or_subject"],
+            "sender_id": spec["sender_id"],
+            "recipient_ids": spec["recipient_ids"],
+            "evidence_quotes": [fact["evidence_quote"] for fact in spec["facts"]],
+            "background_text": spec.get("distractor_text", ""),
+            "body": bodies[spec["source_id"]],
+        }
+        for spec in blueprint.fact_render_instructions
+    ]
+    audit_context = {
+        "known_entities": [
+            {"name": entity.canonical_name, "type": entity.entity_type} for entity in blueprint.ground_truth.entities
+        ],
+        "artifacts": audit_spec,
+    }
+    return [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": json.dumps(audit_context, indent=2)},
     ]

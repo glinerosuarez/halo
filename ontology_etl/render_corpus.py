@@ -1,4 +1,4 @@
-"""Render seeded ontology episodes with Nebius Token Factory.
+"""Draft seeded ontology episodes with Nebius Token Factory for manual review.
 
 Example: python -m ontology_etl.render_corpus --split train --count 3
 """
@@ -9,19 +9,16 @@ import argparse
 import json
 import os
 import sys
-import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 
-from ontology_etl.prompts import build_nebius_render_prompt
-from ontology_etl.render_styles import DISTRACTOR_CHOICE, STYLE_TEMPLATES, build_approved_body
-from ontology_etl.schema import EnterpriseArtifact, EpisodeBlueprint, RenderedEpisode, SplitName
+from ontology_etl.prompts import build_nebius_audit_prompt, build_nebius_render_prompt
+from ontology_etl.schema import EpisodeBlueprint, SplitName
 from ontology_etl.world_gen import generate_blueprint
 
 API_URL = "https://api.tokenfactory.nebius.com/v1/chat/completions"
 DEFAULT_MODEL = "Qwen/Qwen3.8-27B"
-RENDER_VERSION = 3
+RENDER_VERSION = 9
 
 
 def load_nebius_key(env_file: Path) -> str:
@@ -36,85 +33,16 @@ def load_nebius_key(env_file: Path) -> str:
     raise ValueError("Set NEBIUS_API_KEY in the environment or the local .env file")
 
 
-def assemble_episode(blueprint: EpisodeBlueprint, response_text: str) -> RenderedEpisode:
-    """Assemble approved text locally; reject any model-supplied prose or extra fields."""
-    choices = json.loads(response_text)
-    if not isinstance(choices, dict):
-        raise ValueError("Renderer output must be a JSON object")
-
-    specs = blueprint.fact_render_instructions
-    expected = {spec["source_id"] for spec in specs}
-    if set(choices) != expected:
-        missing = sorted(expected - set(choices))
-        extra = sorted(set(choices) - expected)
-        raise ValueError(f"Source IDs differ: missing={missing}, extra={extra}")
-
-    employees = {employee.id: employee for employee in blueprint.org_chart.employees}
-    artifacts = []
-    for spec in specs:
-        source_id = spec["source_id"]
-        choice = choices[source_id]
-        if not isinstance(choice, dict):
-            raise ValueError(f"Choice for {source_id} must be a JSON object")
-        body = build_approved_body(spec, choice, employees)
-        artifacts.append(
-            EnterpriseArtifact(
-                source_id=source_id,
-                timestamp=spec["timestamp"],
-                medium=spec["medium"],
-                channel_or_subject=spec["channel_or_subject"],
-                sender_id=spec["sender_id"],
-                recipient_ids=spec["recipient_ids"],
-                body=body,
-            )
-        )
-
-    return RenderedEpisode(
-        episode_id=blueprint.episode_id,
-        split=blueprint.split,
-        org_chart=blueprint.org_chart,
-        artifacts=artifacts,
-        ground_truth=blueprint.ground_truth,
-    )
-
-
-def verify_existing_episode(blueprint: EpisodeBlueprint, episode: RenderedEpisode) -> None:
-    """Reject a saved episode that differs from the blueprint or approved surface forms."""
-    if (
-        episode.episode_id != blueprint.episode_id
-        or episode.split != blueprint.split
-        or episode.org_chart != blueprint.org_chart
-        or episode.ground_truth != blueprint.ground_truth
-    ):
-        raise ValueError(f"Saved episode does not match blueprint: {blueprint.episode_id}")
-    specs = {spec["source_id"]: spec for spec in blueprint.fact_render_instructions}
-    artifacts = {artifact.source_id: artifact for artifact in episode.artifacts}
-    if len(artifacts) != len(episode.artifacts) or set(artifacts) != set(specs):
-        raise ValueError(f"Saved artifact IDs differ from blueprint: {blueprint.episode_id}")
-    employees = {employee.id: employee for employee in blueprint.org_chart.employees}
-    for source_id, spec in specs.items():
-        artifact = artifacts[source_id]
-        if any(
-            getattr(artifact, field) != spec[field]
-            for field in ("timestamp", "medium", "channel_or_subject", "sender_id", "recipient_ids")
-        ):
-            raise ValueError(f"Saved artifact metadata differs from blueprint: {source_id}")
-        options = (
-            [{"distractor": DISTRACTOR_CHOICE}]
-            if spec["is_distractor"]
-            else [{"style": style_id} for style_id in STYLE_TEMPLATES[spec["medium"]]]
-        )
-        if artifact.body not in {build_approved_body(spec, option, employees) for option in options}:
-            raise ValueError(f"Saved artifact body is outside approved surface forms: {source_id}")
-
-
-def request_render(blueprint: EpisodeBlueprint, *, model: str, key: str, timeout: int = 120) -> str:
+def request_completion(
+    messages: list[dict[str, str]], *, model: str, key: str, max_tokens: int, temperature: float, timeout: int = 120
+) -> str:
+    """Call Nebius chat completions and return one complete JSON text response."""
     payload = {
         "model": model,
-        "messages": build_nebius_render_prompt(blueprint),
+        "messages": messages,
         "response_format": {"type": "json_object"},
-        "temperature": 0.7,
-        "max_tokens": 512,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
         "reasoning_effort": "none",
     }
     request = urllib.request.Request(
@@ -134,29 +62,130 @@ def request_render(blueprint: EpisodeBlueprint, *, model: str, key: str, timeout
     return content
 
 
-def render_with_retries(blueprint: EpisodeBlueprint, *, model: str, key: str, attempts: int = 3) -> RenderedEpisode:
-    last_error: Exception | None = None
-    for attempt in range(attempts):
+def parse_audit_response(blueprint: EpisodeBlueprint, response_text: str) -> dict[str, list[str]]:
+    """Parse a complete source-by-source audit with no omitted entries."""
+    report = json.loads(response_text)
+    expected = {spec["source_id"] for spec in blueprint.fact_render_instructions}
+    if not isinstance(report, dict) or set(report) != expected:
+        raise ValueError("Audit must contain exactly the planned source IDs")
+    findings = {}
+    for source_id, item in report.items():
+        claims = (
+            item.get("unsupported_claims") if isinstance(item, dict) and set(item) == {"unsupported_claims"} else item
+        )
+        if not isinstance(claims, list) or any(not isinstance(claim, str) for claim in claims):
+            raise ValueError(f"Invalid claim audit for {source_id}")
+        findings[source_id] = claims
+    return findings
+
+
+def generate_draft(blueprint: EpisodeBlueprint, *, model: str, key: str) -> dict:
+    """Generate an auditable freeform draft without admitting it to the training corpus."""
+    expected = {spec["source_id"] for spec in blueprint.fact_render_instructions}
+    for attempt in range(3):
         try:
-            response = request_render(blueprint, model=model, key=key)
-            return assemble_episode(blueprint, response)
-        except (
-            urllib.error.HTTPError,
-            urllib.error.URLError,
-            TimeoutError,
-            ValueError,
-            KeyError,
-            IndexError,
-            json.JSONDecodeError,
-        ) as exc:
-            last_error = exc
-            if isinstance(exc, urllib.error.HTTPError) and exc.code in {400, 401, 403, 404}:
-                break
-            if attempt + 1 < attempts:
-                time.sleep(2**attempt)
-    raise RuntimeError(
-        f"Rendering {blueprint.episode_id} failed after {attempt + 1} attempt(s): {last_error}"
-    ) from last_error
+            raw = request_completion(
+                build_nebius_render_prompt(blueprint), model=model, key=key, max_tokens=8192, temperature=0.8
+            )
+            bodies = json.loads(raw)
+            if (
+                not isinstance(bodies, dict)
+                or set(bodies) != expected
+                or any(not isinstance(body, str) or not body.strip() for body in bodies.values())
+            ):
+                raise ValueError("Renderer must return one nonempty body per source ID")
+            break
+        except (json.JSONDecodeError, ValueError):
+            if attempt == 2:
+                raise
+    quote_issues = {
+        spec["source_id"]: [
+            fact["evidence_quote"]
+            for fact in spec["facts"]
+            if bodies[spec["source_id"]].count(fact["evidence_quote"]) != 1
+        ]
+        for spec in blueprint.fact_render_instructions
+    }
+    quote_issues = {source_id: quotes for source_id, quotes in quote_issues.items() if quotes}
+    findings = None
+    audit_error = None
+    for _ in range(3):
+        try:
+            audit_raw = request_completion(
+                build_nebius_audit_prompt(blueprint, bodies),
+                model=model,
+                key=key,
+                max_tokens=2048,
+                temperature=0.0,
+            )
+            findings = parse_audit_response(blueprint, audit_raw)
+            if any(
+                " ".join(claim.lower().split()) not in " ".join(bodies[source_id].lower().split())
+                for source_id, claims in findings.items()
+                for claim in claims
+            ):
+                raise ValueError("Audit cited text absent from generated bodies")
+            audit_error = None
+            break
+        except (ValueError, json.JSONDecodeError) as exc:
+            findings = None
+            audit_error = str(exc)
+    return {
+        "episode_id": blueprint.episode_id,
+        "split": blueprint.split,
+        "model": model,
+        "review_status": "pending_manual_review",
+        "blueprint": blueprint.model_dump(),
+        "bodies": bodies,
+        "quote_issues": quote_issues,
+        "audit_findings": findings,
+        "audit_error": audit_error,
+    }
+
+
+def validate_saved_draft(blueprint: EpisodeBlueprint, draft: dict, *, model: str) -> None:
+    """Reject incomplete draft packets before a resumed run skips them."""
+    expected = {spec["source_id"] for spec in blueprint.fact_render_instructions}
+    if (
+        not isinstance(draft, dict)
+        or draft.get("episode_id") != blueprint.episode_id
+        or draft.get("split") != blueprint.split
+        or draft.get("model") != model
+        or draft.get("review_status") != "pending_manual_review"
+        or draft.get("blueprint") != blueprint.model_dump()
+    ):
+        raise ValueError(f"Saved draft metadata differs from current blueprint: {blueprint.episode_id}")
+    bodies = draft.get("bodies")
+    if (
+        not isinstance(bodies, dict)
+        or set(bodies) != expected
+        or any(not isinstance(body, str) or not body.strip() for body in bodies.values())
+    ):
+        raise ValueError(f"Saved draft has incomplete bodies: {blueprint.episode_id}")
+    quote_issues = {
+        spec["source_id"]: [
+            fact["evidence_quote"]
+            for fact in spec["facts"]
+            if bodies[spec["source_id"]].count(fact["evidence_quote"]) != 1
+        ]
+        for spec in blueprint.fact_render_instructions
+    }
+    quote_issues = {source_id: quotes for source_id, quotes in quote_issues.items() if quotes}
+    if draft.get("quote_issues") != quote_issues:
+        raise ValueError(f"Saved draft has stale quote review: {blueprint.episode_id}")
+    if draft.get("audit_error") is not None or not isinstance(draft.get("audit_findings"), dict):
+        raise ValueError(f"Saved draft has incomplete claim audit: {blueprint.episode_id}")
+    findings = draft["audit_findings"]
+    if set(findings) != expected or any(
+        not isinstance(claims, list)
+        or any(
+            not isinstance(claim, str)
+            or " ".join(claim.lower().split()) not in " ".join(bodies[source_id].lower().split())
+            for claim in claims
+        )
+        for source_id, claims in findings.items()
+    ):
+        raise ValueError(f"Saved draft has invalid claim audit: {blueprint.episode_id}")
 
 
 def main() -> None:
@@ -164,7 +193,7 @@ def main() -> None:
     parser.add_argument("--split", choices=("train", "val", "eval_unseen"), required=True)
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--seed-base", type=int, help="First seed; defaults to a split-specific range")
-    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_pilot_v3"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_drafts_v9"))
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument(
         "--dry-run", action="store_true", help="Generate a blueprint and print request size without API calls"
@@ -199,7 +228,7 @@ def main() -> None:
         "model": args.model,
         "seed_base": seed_base,
         "api_url": API_URL,
-        "prompt_version": 7,
+        "prompt_version": 13,
         "render_version": RENDER_VERSION,
     }
     if metadata_path.exists():
@@ -214,17 +243,17 @@ def main() -> None:
         metadata_path.write_text(json.dumps(metadata, indent=2) + "\n")
     for i in range(args.count):
         blueprint = generate_blueprint(split, seed_base + i, i)
-        path = output_dir / f"{blueprint.episode_id}.json"
+        path = output_dir / f"{blueprint.episode_id}.draft.json"
         if path.exists():
-            existing = RenderedEpisode.model_validate_json(path.read_text())
-            verify_existing_episode(blueprint, existing)
+            existing = json.loads(path.read_text())
+            validate_saved_draft(blueprint, existing, model=args.model)
             sys.stdout.write(f"skip {path}\n")
             continue
-        episode = render_with_retries(blueprint, model=args.model, key=key)
+        draft = generate_draft(blueprint, model=args.model, key=key)
         temp_path = path.with_suffix(".tmp")
-        temp_path.write_text(episode.model_dump_json(indent=2) + "\n")
+        temp_path.write_text(json.dumps(draft, indent=2) + "\n")
         temp_path.replace(path)
-        sys.stdout.write(f"saved {path}\n")
+        sys.stdout.write(f"draft saved {path}\n")
         sys.stdout.flush()
 
 
