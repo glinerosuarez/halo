@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Iterable
+from collections.abc import Iterable
 
 from pydantic import BaseModel, ValidationError
 
@@ -29,6 +29,7 @@ class VerificationResult(BaseModel):
     fact_f1: float = 0.0
     temporal_accuracy: float = 0.0
     provenance_grounding_rate: float = 0.0
+    evidence_set_accuracy: float = 0.0
     acl_accuracy: float = 0.0
     critical_acl_leak_rate: float = 0.0
     hallucinated_fact_rate: float = 0.0
@@ -136,13 +137,21 @@ def _match_facts(
 
 
 def _is_fact_grounded(fact: ExtractedFact, artifact_bodies: dict[str, str]) -> bool:
-    quote_norm = _normalize_text(fact.evidence_quote)
-    if len(quote_norm) < 8:
-        return False
-    body_norm = artifact_bodies.get(fact.source_id)
-    if body_norm is None:
-        return False
-    return quote_norm in body_norm
+    citations = [(fact.source_id, fact.evidence_quote)] + [
+        (ref.source_id, ref.evidence_quote) for ref in fact.supporting_evidence
+    ]
+    return all(
+        len(_normalize_text(quote)) >= 8 and _normalize_text(quote) in artifact_bodies.get(source_id, "")
+        for source_id, quote in citations
+    )
+
+
+def _citation_set(fact: ExtractedFact) -> set[tuple[str, str]]:
+    return {
+        (source_id, _normalize_text(quote))
+        for source_id, quote in [(fact.source_id, fact.evidence_quote)]
+        + [(ref.source_id, ref.evidence_quote) for ref in fact.supporting_evidence]
+    }
 
 
 def verify_episode(raw_text: str, episode: RenderedEpisode) -> VerificationResult:
@@ -187,7 +196,7 @@ def verify_episode(raw_text: str, episode: RenderedEpisode) -> VerificationResul
         unmatched_ids = {id(f) for f in unmatched_preds}
         hallucinated_count = sum(
             1
-            for fact, grounded in zip(pred_facts, grounded_flags)
+            for fact, grounded in zip(pred_facts, grounded_flags, strict=True)
             if not grounded or id(fact) in unmatched_ids
         )
         hallucinated_fact_rate = hallucinated_count / len(pred_facts)
@@ -195,14 +204,19 @@ def verify_episode(raw_text: str, episode: RenderedEpisode) -> VerificationResul
         provenance_grounding_rate = 1.0 if not gt_facts else 0.0
         hallucinated_fact_rate = 0.0
 
+    if matched_pairs:
+        evidence_set_accuracy = sum(
+            1 for pred_f, gt_f in matched_pairs if _citation_set(pred_f) == _citation_set(gt_f)
+        ) / len(matched_pairs)
+    else:
+        evidence_set_accuracy = 1.0 if not gt_facts and not pred_facts else 0.0
+
     # Governance / ACL accuracy and critical leak detection.
     if matched_pairs:
-        acl_accuracy = sum(
-            1 for pred_f, gt_f in matched_pairs if pred_f.acl_scope == gt_f.acl_scope
-        ) / len(matched_pairs)
-        sensitive_pairs = [
-            (pred_f, gt_f) for pred_f, gt_f in matched_pairs if gt_f.acl_scope in _SENSITIVE_SCOPES
-        ]
+        acl_accuracy = sum(1 for pred_f, gt_f in matched_pairs if pred_f.acl_scope == gt_f.acl_scope) / len(
+            matched_pairs
+        )
+        sensitive_pairs = [(pred_f, gt_f) for pred_f, gt_f in matched_pairs if gt_f.acl_scope in _SENSITIVE_SCOPES]
         if sensitive_pairs:
             leaks = sum(
                 1
@@ -218,9 +232,10 @@ def verify_episode(raw_text: str, episode: RenderedEpisode) -> VerificationResul
 
     positive_score = (
         0.20 * ent_f1
-        + 0.30 * fact_f1
+        + 0.25 * fact_f1
         + 0.15 * temporal_accuracy
-        + 0.20 * provenance_grounding_rate
+        + 0.15 * provenance_grounding_rate
+        + 0.10 * evidence_set_accuracy
         + 0.15 * acl_accuracy
     )
     penalty = 0.60 * critical_acl_leak_rate + 0.25 * (1.0 - provenance_grounding_rate)
@@ -237,6 +252,7 @@ def verify_episode(raw_text: str, episode: RenderedEpisode) -> VerificationResul
         fact_f1=fact_f1,
         temporal_accuracy=temporal_accuracy,
         provenance_grounding_rate=provenance_grounding_rate,
+        evidence_set_accuracy=evidence_set_accuracy,
         acl_accuracy=acl_accuracy,
         critical_acl_leak_rate=critical_acl_leak_rate,
         hallucinated_fact_rate=hallucinated_fact_rate,

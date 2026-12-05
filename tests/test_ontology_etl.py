@@ -22,7 +22,7 @@ from ontology_etl import (  # noqa: E402
     verify_episode,
 )
 from ontology_etl.render_corpus import assemble_episode, verify_existing_episode  # noqa: E402
-from ontology_etl.render_styles import DISTRACTOR_BODIES, STYLE_TEMPLATES  # noqa: E402
+from ontology_etl.render_styles import DISTRACTOR_CHOICE, STYLE_TEMPLATES  # noqa: E402
 
 
 def _perfect_json_for_episode(episode) -> str:
@@ -103,8 +103,93 @@ def test_hallucinated_provenance_penalty() -> None:
     assert res.provenance_grounding_rate < 1.0
     assert res.hallucinated_fact_rate > 0.0
     assert res.composite_reward < 0.96
-    expected = 1.0 - 0.45 * (1.0 - res.provenance_grounding_rate)
+    expected = 1.0 - 0.40 * (1.0 - res.provenance_grounding_rate) - 0.10 * (1.0 - res.evidence_set_accuracy)
     assert res.composite_reward == pytest.approx(expected)
+
+
+def test_repeated_evidence_is_one_fact_and_missing_support_loses_credit() -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    episode = render_deterministic_fixture(blueprint)
+    repeated = next(fact for fact in episode.ground_truth.facts if fact.supporting_evidence)
+    assert repeated.source_id == "art_04"
+    assert [ref.source_id for ref in repeated.supporting_evidence] == ["art_06", "art_07"]
+    for ref in repeated.supporting_evidence:
+        assert ref.evidence_quote in next(art.body for art in episode.artifacts if art.source_id == ref.source_id)
+
+    payload = json.loads(_perfect_json_for_episode(episode))
+    matching = next(fact for fact in payload["graph"]["facts"] if fact["source_id"] == "art_04")
+    matching["supporting_evidence"] = []
+    result = verify_episode(json.dumps(payload), episode)
+    assert result.fact_f1 == pytest.approx(1.0)
+    assert result.evidence_set_accuracy < 1.0
+    assert result.composite_reward < 1.0
+
+    matching["supporting_evidence"] = [
+        {"source_id": "art_06", "evidence_quote": "invented Jira quote"},
+        repeated.supporting_evidence[1].model_dump(),
+    ]
+    result = verify_episode(json.dumps(payload), episode)
+    assert result.provenance_grounding_rate < 1.0
+
+    matching["source_id"] = "art_06"
+    matching["evidence_quote"] = repeated.supporting_evidence[0].evidence_quote
+    matching["supporting_evidence"] = [
+        {"source_id": "art_04", "evidence_quote": repeated.evidence_quote},
+        repeated.supporting_evidence[1].model_dump(),
+    ]
+    result = verify_episode(json.dumps(payload), episode)
+    assert result.evidence_set_accuracy == pytest.approx(1.0)
+
+    with pytest.raises(ValueError, match="must be unique"):
+        type(repeated).model_validate(
+            {
+                **repeated.model_dump(),
+                "supporting_evidence": [{"source_id": "art_04", "evidence_quote": repeated.evidence_quote}],
+            }
+        )
+
+
+def test_routine_messages_are_input_without_gold_facts() -> None:
+    blueprints = [generate_blueprint("train", seed=1000 + index, episode_num=index) for index in range(30)]
+    subjects = set()
+    for blueprint in blueprints:
+        episode = render_deterministic_fixture(blueprint)
+        cited = {fact.source_id for fact in episode.ground_truth.facts}
+        cited.update(ref.source_id for fact in episode.ground_truth.facts for ref in fact.supporting_evidence)
+        distractors = [spec for spec in blueprint.fact_render_instructions if spec["is_distractor"]]
+        assert len(distractors) >= 3
+        assert all(spec["source_id"] not in cited for spec in distractors)
+        assert all(any(art.source_id == spec["source_id"] for art in episode.artifacts) for spec in distractors)
+        subjects.update(spec["channel_or_subject"] for spec in distractors)
+    assert "People Team: Service Anniversary" in subjects
+    assert "Confluence Weekly Digest" in subjects
+    assert "A note from the CEO" in subjects
+    train_noise = {
+        spec["distractor_text"]
+        for blueprint in blueprints
+        for spec in blueprint.fact_render_instructions
+        if spec["is_distractor"]
+    }
+    eval_noise = {
+        spec["distractor_text"]
+        for index in range(30)
+        for spec in generate_blueprint("eval_unseen", seed=500000 + index, episode_num=index).fact_render_instructions
+        if spec["is_distractor"]
+    }
+    assert train_noise.isdisjoint(eval_noise)
+
+    for blueprint in blueprints:
+        for spec in blueprint.fact_render_instructions:
+            if not spec["is_distractor"]:
+                continue
+            if spec["channel_or_subject"] == "People Team: Service Anniversary":
+                assert spec["sender_id"] == next(
+                    emp.id for emp in blueprint.org_chart.employees if emp.title == "HR Director"
+                )
+            if spec["channel_or_subject"] == "A note from the CEO":
+                assert spec["sender_id"] == next(
+                    emp.id for emp in blueprint.org_chart.employees if emp.title == "Chief Executive Officer"
+                )
 
 
 def test_temporal_conflict_error_reduces_temporal_accuracy() -> None:
@@ -184,11 +269,13 @@ def test_rendered_episode_uses_only_approved_surface_forms() -> None:
     blueprint = generate_blueprint("train", seed=88, episode_num=7)
     choices = {
         spec["source_id"]: (
-            {"distractor": "coffee"}
+            {"distractor": DISTRACTOR_CHOICE}
             if spec["is_distractor"]
             else {"style": "update"}
             if spec["medium"] in {"slack", "email"}
             else {"style": "summary"}
+            if spec["medium"] == "meeting_note"
+            else {"style": "brief"}
         )
         for spec in blueprint.fact_render_instructions
     }
@@ -199,10 +286,10 @@ def test_rendered_episode_uses_only_approved_surface_forms() -> None:
     for spec in blueprint.fact_render_instructions:
         body = by_source[spec["source_id"]].body
         if spec["is_distractor"]:
-            assert body == DISTRACTOR_BODIES["coffee"]
+            assert body == spec["distractor_text"]
         else:
             assert all(body.count(fact["evidence_quote"]) == 1 for fact in spec["facts"])
-            assert body.startswith(("Quick update:", "Hi ", "Summary:"))
+            assert body.startswith(("Quick update:", "Hi ", "Summary:", "Call transcript"))
 
     source = blueprint.fact_render_instructions[0]["source_id"]
     choices[source] = {"style": "update", "body": "Julian approved a new budget"}
@@ -225,7 +312,7 @@ def test_rendered_episode_uses_only_approved_surface_forms() -> None:
 def test_saved_episode_with_invented_claim_cannot_be_reused() -> None:
     blueprint = generate_blueprint("train", seed=1000, episode_num=0)
     choices = {
-        spec["source_id"]: {"distractor": "lunch"} if spec["is_distractor"] else {"style": "plain"}
+        spec["source_id"]: {"distractor": DISTRACTOR_CHOICE} if spec["is_distractor"] else {"style": "plain"}
         for spec in blueprint.fact_render_instructions
     }
     for spec in blueprint.fact_render_instructions:
@@ -233,6 +320,8 @@ def test_saved_episode_with_invented_claim_cannot_be_reused() -> None:
             choices[spec["source_id"]] = {"style": "brief"}
         elif not spec["is_distractor"] and spec["medium"] == "meeting_note":
             choices[spec["source_id"]] = {"style": "notes"}
+        elif not spec["is_distractor"] and spec["medium"] == "call_transcript":
+            choices[spec["source_id"]] = {"style": "brief"}
     episode = assemble_episode(blueprint, json.dumps(choices))
     episode.artifacts[0].body += " Julian approved an extra budget."
     with pytest.raises(ValueError, match="outside approved surface forms"):
@@ -245,7 +334,7 @@ def test_all_approved_styles_preserve_quotes_without_model_prose() -> None:
         for style in styles:
             choices = {
                 spec["source_id"]: (
-                    {"distractor": "lunch"}
+                    {"distractor": DISTRACTOR_CHOICE}
                     if spec["is_distractor"]
                     else {"style": style if spec["medium"] == medium else next(iter(STYLE_TEMPLATES[spec["medium"]]))}
                 )

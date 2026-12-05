@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from ontology_etl.render_styles import DISTRACTOR_BODIES, STYLE_TEMPLATES
+from ontology_etl.render_styles import DISTRACTOR_CHOICE, STYLE_TEMPLATES
 from ontology_etl.schema import CompanyOrgChart, EnterpriseArtifact, EpisodeBlueprint
 
 _EXTRACTION_SYSTEM_PROMPT = """You are a Sovereign Ontology ETL engine converting internal enterprise communications into a strict, auditable JSON Knowledge Graph.
@@ -30,6 +30,7 @@ Output ONLY valid JSON matching this schema:
         "superseded_by_source_id": "<source_id of newer overriding artifact, or null>",
         "source_id": "<exact source_id of artifact containing this fact>",
         "evidence_quote": "<exact verbatim substring from that artifact body>",
+        "supporting_evidence": [],
         "acl_scope": "public | dept:engineering | dept:sales | dept:finance | dept:product | dept:ops | hr_restricted | exec_confidential"
       }
     ]
@@ -39,9 +40,9 @@ Output ONLY valid JSON matching this schema:
 Strict rules:
 1. Resolve every person's nickname/handle back to their exact org-chart `id` (`emp_XXX`).
 2. Temporal resolution: if a later timestamp overrides an earlier date, budget, owner, or decision, mark the earlier fact `SUPERSEDED` with `superseded_by_source_id` pointing to the overriding artifact's `source_id`.
-3. Provenance: `evidence_quote` MUST be an exact verbatim substring (>= 8 chars) from the cited `source_id` body. Never invent quotes.
+3. Provenance: every `evidence_quote`, primary or supporting, MUST be an exact verbatim substring (>= 8 chars) from its cited `source_id` body. If several artifacts independently state the same fact, choose any one as primary and put the others in `supporting_evidence`; otherwise keep that list empty. Never repeat a citation or invent a quote.
 4. Governance (ACL): strictly apply the company's ACL rules. Never downgrade `hr_restricted` (salary, PIP, reviews, leave) or `exec_confidential` (board, M&A, layoffs) facts to `public` or `dept:*`.
-5. Ignore off-topic distractor messages containing no business ontology facts."""
+5. Extract durable project, client, system, ownership, budget, deadline, HR, and strategic decisions. Read routine workplace messages as context, but do not extract transient facilities notices, celebrations, social invitations, or unrelated document digests as graph facts."""
 
 
 def build_extraction_messages(
@@ -88,7 +89,7 @@ def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, st
         "company_name": blueprint.org_chart.company_name,
         "industry": blueprint.org_chart.industry,
         "style_options": {medium: list(styles) for medium, styles in STYLE_TEMPLATES.items()},
-        "distractor_options": list(DISTRACTOR_BODIES),
+        "distractor_options": [DISTRACTOR_CHOICE],
         "artifacts": [
             {
                 "source_id": spec["source_id"],

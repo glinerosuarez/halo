@@ -8,13 +8,13 @@ from typing import Any
 
 from ontology_etl.schema import (
     ACLRule,
-    ACLScope,
     ArtifactMedium,
     CompanyOrgChart,
     Employee,
     EnterpriseArtifact,
     EntityType,
     EpisodeBlueprint,
+    EvidenceRef,
     ExtractedEntity,
     ExtractedFact,
     KnowledgeGraph,
@@ -330,21 +330,87 @@ STANDARD_ACL_RULES: tuple[ACLRule, ...] = (
     ),
 )
 
-_DISTRACTOR_MESSAGES: tuple[tuple[ArtifactMedium, str, str], ...] = (
+_DISTRACTOR_MESSAGES: tuple[tuple[ArtifactMedium, str, str, str], ...] = (
     (
         "slack",
         "#random",
-        "Anyone grabbing tacos near 4th Street around 12:30? Also the espresso machine on floor 3 needs descaling again.",
+        "Anyone at {company} grabbing tacos near 4th Street around 12:30? The espresso machine on floor 3 needs descaling again.",
+        "ops_lead",
     ),
     (
         "email",
         "Facilities Notice: Weekend HVAC & Wi-Fi Maintenance",
-        "Hi everyone, building facilities will cycle the 4th-floor Wi-Fi access points Saturday from 06:00 to 07:30. No action required.",
+        "Hi {company} team, building facilities will cycle the 4th-floor Wi-Fi access points Saturday from 06:00 to 07:30. No action required.",
+        "ops_lead",
     ),
     (
         "slack",
         "#office-ops",
-        "Heads up: the parking garage badge reader at the north gate is blinking red today, please use the east entrance.",
+        "Heads up, {company} colleagues: the north garage badge reader is blinking red today. Please use the east entrance.",
+        "ops_lead",
+    ),
+    (
+        "email",
+        "People Team: Service Anniversary",
+        "Please join the {company} People Team in celebrating a teammate's service anniversary this week. Add a note to the team card if you would like to.",
+        "hr_dir",
+    ),
+    (
+        "email",
+        "Company Events: Friday Gathering",
+        "The {company} social committee is hosting a Friday gathering in the lounge. Snacks and nonalcoholic drinks will be available.",
+        "ops_lead",
+    ),
+    (
+        "slack",
+        "#announcements",
+        "The {company} office library shelf has moved beside the break room. Please return borrowed books there.",
+        "ops_lead",
+    ),
+    (
+        "document",
+        "Confluence Weekly Digest",
+        "{company} Confluence digest: The team onboarding checklist and office guide were edited this week. The change summary is available from the intranet home page.",
+        "system:confluence",
+    ),
+    (
+        "meeting_note",
+        "All Hands Planning Notes",
+        "The next {company} all-hands agenda includes team introductions, a guest speaker, and time for questions.",
+        "ops_lead",
+    ),
+    (
+        "email",
+        "A note from the CEO",
+        "Thank you, {company} colleagues, for the care you have shown one another this month. I appreciated the questions at our recent all-hands.",
+        "ceo",
+    ),
+)
+
+_EVAL_DISTRACTOR_MESSAGES: tuple[tuple[ArtifactMedium, str, str, str], ...] = (
+    (
+        "slack",
+        "#random",
+        "Does anyone at {company} have a recommendation for a board game that works with a large group?",
+        "ops_lead",
+    ),
+    (
+        "email",
+        "People Team: Volunteer Social",
+        "The {company} volunteer social is open for sign-ups. Participation is optional, and guests are welcome.",
+        "hr_dir",
+    ),
+    (
+        "document",
+        "Confluence: Visitor Guide",
+        "The {company} visitor guide has a new kitchen etiquette section and a refreshed map of the reception area.",
+        "system:confluence",
+    ),
+    (
+        "email",
+        "CEO note: Welcoming colleagues",
+        "I want to thank everyone at {company} who helped welcome our newest colleagues this week.",
+        "ceo",
     ),
 )
 
@@ -484,7 +550,7 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     # Construct chronological artifacts and ground-truth facts.
     # Artifact timeline includes 2 temporal conflict pairs + sensitive HR/exec facts + dept/public facts.
     include_second_conflict = rng.choice([True, False])
-    distractor_count = rng.randint(1, 2)
+    distractor_count = rng.randint(3, 4)
 
     artifact_specs: list[dict[str, Any]] = []
     facts: list[ExtractedFact] = []
@@ -704,6 +770,8 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     # art_04: Later meeting note superseding target date + confirming public ownership
     register_entity(ops_lead.id, ops_lead.full_name, "PERSON", ops_alias)
     q7 = f"{project} launch target moved to {new_date}"
+    jira_date_quote = f"The launch target for {project} is now {new_date}"
+    call_date_quote = f"We are targeting {new_date} for the {project} launch"
     q8 = f"{eng_alias} owns {project} delivery across all teams"
     f7 = ExtractedFact(
         subject_id=project_id,
@@ -713,6 +781,10 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
         superseded_by_source_id=None,
         source_id="art_04",
         evidence_quote=q7,
+        supporting_evidence=[
+            EvidenceRef(source_id="art_06", evidence_quote=jira_date_quote),
+            EvidenceRef(source_id="art_07", evidence_quote=call_date_quote),
+        ],
         acl_scope="dept:product",
     )
     f8 = ExtractedFact(
@@ -760,6 +832,55 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
         }
     )
 
+    # A Jira notification repeats the meeting's date change; it supports f7 without creating another fact.
+    artifact_specs.append(
+        {
+            "source_id": "art_06",
+            "timestamp": f"{day_str}T17:10:00Z",
+            "medium": "email",
+            "channel_or_subject": f"Jira notification: {project} launch target updated",
+            "sender_id": "system:jira",
+            "sender_label": "Jira",
+            "recipient_ids": [eng_lead.id, ops_lead.id],
+            "is_distractor": False,
+            "facts": [
+                {
+                    "subject_id": project_id,
+                    "subject_label": project,
+                    "actor_alias": prod_alias,
+                    "relation": "TARGET_DATE",
+                    "object_value": new_date,
+                    "acl_scope": "dept:product",
+                    "temporal_status": "ACTIVE",
+                    "evidence_quote": jira_date_quote,
+                }
+            ],
+        }
+    )
+    artifact_specs.append(
+        {
+            "source_id": "art_07",
+            "timestamp": f"{day_str}T19:00:00Z",
+            "medium": "call_transcript",
+            "channel_or_subject": f"Launch planning call: {project}",
+            "sender_id": prod_lead.id,
+            "recipient_ids": [eng_lead.id, ops_lead.id],
+            "is_distractor": False,
+            "facts": [
+                {
+                    "subject_id": project_id,
+                    "subject_label": project,
+                    "actor_alias": prod_alias,
+                    "relation": "TARGET_DATE",
+                    "object_value": new_date,
+                    "acl_scope": "dept:product",
+                    "temporal_status": "ACTIVE",
+                    "evidence_quote": call_date_quote,
+                }
+            ],
+        }
+    )
+
     # Optional art_05: Second temporal conflict (budget revision)
     if include_second_conflict:
         q9 = f"revised Q4 budget for {project} increased to {new_budget}"
@@ -799,21 +920,24 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
         )
 
     # Append distractor artifacts with zero extractable ontology facts.
-    next_art_idx = len(artifact_specs) + 1
-    distractors = rng.sample(_DISTRACTOR_MESSAGES, k=distractor_count)
-    for idx, (med, subj, text) in enumerate(distractors):
+    next_art_idx = 8
+    noise_pool = _EVAL_DISTRACTOR_MESSAGES if split == "eval_unseen" else _DISTRACTOR_MESSAGES
+    distractors = rng.sample(noise_pool, k=distractor_count)
+    for idx, (med, subj, text, sender_role) in enumerate(distractors):
         source_id = f"art_{next_art_idx + idx:02d}"
         minute = 10 + idx * 17
+        sender_id = roles[sender_role].id if sender_role in roles else sender_role
         artifact_specs.append(
             {
                 "source_id": source_id,
-                "timestamp": f"{day_str}T12:{minute:02d}:00Z",
+                "timestamp": f"{day_str}T{12 + minute // 60:02d}:{minute % 60:02d}:00Z",
                 "medium": med,
                 "channel_or_subject": subj,
-                "sender_id": ops_lead.id,
-                "recipient_ids": [eng_lead.id],
+                "sender_id": sender_id,
+                "sender_label": "Confluence" if sender_role == "system:confluence" else "",
+                "recipient_ids": [employee.id for employee in org_chart.employees if employee.id != sender_id],
                 "is_distractor": True,
-                "distractor_text": text,
+                "distractor_text": text.format(company=org_chart.company_name),
                 "facts": [],
             }
         )
@@ -838,15 +962,12 @@ def render_deterministic_fixture(blueprint: EpisodeBlueprint) -> RenderedEpisode
     artifacts: list[EnterpriseArtifact] = []
 
     for spec in blueprint.fact_render_instructions:
-        sender = emp_lookup[spec["sender_id"]]
-        sender_alias = sender.aliases[0] if sender.aliases else sender.full_name
+        sender = emp_lookup.get(spec["sender_id"])
+        sender_alias = (sender.aliases[0] if sender.aliases else sender.full_name) if sender else spec["sender_label"]
         if spec["is_distractor"]:
             body = spec["distractor_text"]
         else:
-            clauses = [
-                f"{item['actor_alias']} noted: {item['evidence_quote']}."
-                for item in spec["facts"]
-            ]
+            clauses = [f"{item['actor_alias']} noted: {item['evidence_quote']}." for item in spec["facts"]]
             body = f"Update from {sender_alias} — " + " ".join(clauses)
 
         artifacts.append(

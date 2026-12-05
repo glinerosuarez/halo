@@ -38,3 +38,9 @@
    - **Partner Tracks:** `nebius`, `modal`, `baseten`, `lovable`.
    - **Writeup Host:** Lovable (interactive public writeup + Local-vs-Cloud GPU TCO calculator + live knowledge graph viewer).
    - **Compliance Reminder:** Every listed partner must appear in all three places: `partner_tracks`, section 6 (`partner`) of `competition/submission.yaml`, and the `## Platforms used` section of the public writeup.
+
+## Dataset decisions — 2026-12-05
+
+- Routine workplace material belongs in the model's input even when it produces no ontology fact. Examples include service anniversaries, social events, facility notices, and unrelated documentation digests.
+- One canonical fact may cite several independent artifacts. The output retains a primary citation and lists other source-and-quote pairs in `supporting_evidence`; repeated messages do not create duplicate facts.
+- Dataset quality is a gate before large-scale rendering or training. Pilot episodes should be inspected for realistic variety, correct fact boundaries, evidence integrity, and split leakage.

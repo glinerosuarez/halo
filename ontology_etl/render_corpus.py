@@ -15,13 +15,13 @@ import urllib.request
 from pathlib import Path
 
 from ontology_etl.prompts import build_nebius_render_prompt
-from ontology_etl.render_styles import DISTRACTOR_BODIES, STYLE_TEMPLATES, build_approved_body
+from ontology_etl.render_styles import DISTRACTOR_CHOICE, STYLE_TEMPLATES, build_approved_body
 from ontology_etl.schema import EnterpriseArtifact, EpisodeBlueprint, RenderedEpisode, SplitName
 from ontology_etl.world_gen import generate_blueprint
 
 API_URL = "https://api.tokenfactory.nebius.com/v1/chat/completions"
 DEFAULT_MODEL = "Qwen/Qwen3.8-27B"
-RENDER_VERSION = 1
+RENDER_VERSION = 3
 
 
 def load_nebius_key(env_file: Path) -> str:
@@ -100,9 +100,9 @@ def verify_existing_episode(blueprint: EpisodeBlueprint, episode: RenderedEpisod
         ):
             raise ValueError(f"Saved artifact metadata differs from blueprint: {source_id}")
         options = (
-            ({"distractor": distractor_id} for distractor_id in DISTRACTOR_BODIES)
+            [{"distractor": DISTRACTOR_CHOICE}]
             if spec["is_distractor"]
-            else ({"style": style_id} for style_id in STYLE_TEMPLATES[spec["medium"]])
+            else [{"style": style_id} for style_id in STYLE_TEMPLATES[spec["medium"]]]
         )
         if artifact.body not in {build_approved_body(spec, option, employees) for option in options}:
             raise ValueError(f"Saved artifact body is outside approved surface forms: {source_id}")
@@ -164,7 +164,7 @@ def main() -> None:
     parser.add_argument("--split", choices=("train", "val", "eval_unseen"), required=True)
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--seed-base", type=int, help="First seed; defaults to a split-specific range")
-    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_safe_v1"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_pilot_v3"))
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument(
         "--dry-run", action="store_true", help="Generate a blueprint and print request size without API calls"
@@ -199,7 +199,7 @@ def main() -> None:
         "model": args.model,
         "seed_base": seed_base,
         "api_url": API_URL,
-        "prompt_version": 5,
+        "prompt_version": 7,
         "render_version": RENDER_VERSION,
     }
     if metadata_path.exists():

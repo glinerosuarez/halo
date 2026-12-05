@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 EntityType = Literal["PERSON", "PROJECT", "CLIENT", "SYSTEM", "MILESTONE", "BUDGET"]
 RelationType = Literal[
@@ -29,7 +29,7 @@ ACLScope = Literal[
     "hr_restricted",
     "exec_confidential",
 ]
-ArtifactMedium = Literal["slack", "email", "meeting_note"]
+ArtifactMedium = Literal["slack", "email", "meeting_note", "call_transcript", "document"]
 SplitName = Literal["train", "val", "eval_unseen"]
 
 
@@ -83,6 +83,13 @@ class ExtractedEntity(BaseModel):
     aliases_seen: list[str] = Field(default_factory=list)
 
 
+class EvidenceRef(BaseModel):
+    """One additional source that independently supports a canonical fact."""
+
+    source_id: str
+    evidence_quote: str
+
+
 class ExtractedFact(BaseModel):
     """Provenance-grounded, temporally resolved, ACL-tagged fact edge."""
 
@@ -93,7 +100,15 @@ class ExtractedFact(BaseModel):
     superseded_by_source_id: str | None = None
     source_id: str
     evidence_quote: str
+    supporting_evidence: list[EvidenceRef] = Field(default_factory=list)
     acl_scope: ACLScope
+
+    @model_validator(mode="after")
+    def validate_unique_evidence(self) -> Self:
+        source_ids = [self.source_id] + [ref.source_id for ref in self.supporting_evidence]
+        if len(source_ids) != len(set(source_ids)):
+            raise ValueError("Fact evidence source IDs must be unique")
+        return self
 
 
 class KnowledgeGraph(BaseModel):
