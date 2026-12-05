@@ -35,6 +35,85 @@ class _WorldPool:
     system_names: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class _Scenario:
+    name: str
+    context: str
+    workstream: str
+    blocker: str
+    client_status: str
+    project_risk: str
+    board_review: str
+    budget_direction: str
+
+
+_SCENARIOS: tuple[_Scenario, ...] = (
+    _Scenario(
+        "growth_surge",
+        "A product went viral and customer onboarding is growing faster than the team can support.",
+        "rollout",
+        "database connection saturation during customer onboarding",
+        "expanded onboarding volume after a viral product launch",
+        "onboarding demand is stretching the {project} support capacity",
+        "capacity investment for the customer growth surge",
+        "increase",
+    ),
+    _Scenario(
+        "revenue_pressure",
+        "Revenue is below plan and leaders are reducing costs while preserving customer commitments.",
+        "release",
+        "the retirement of the legacy build runner under the cost program",
+        "paused its annual renewal pending a pricing review",
+        "the spending cap puts {project} delivery capacity at risk",
+        "the cost reduction plan and customer retention",
+        "decrease",
+    ),
+    _Scenario(
+        "supplier_failure",
+        "A supplier went bankrupt, interrupting an input feed that the delivery team depends on.",
+        "delivery",
+        "an upstream parts data feed outage after the supplier bankruptcy",
+        "requested a revised delivery schedule after the supplier disruption",
+        "the supplier interruption threatens {project} delivery",
+        "a replacement supplier and continuity funding",
+        "increase",
+    ),
+    _Scenario(
+        "tool_migration",
+        "The company is migrating its CI tooling and teams must update repositories to meet a new policy.",
+        "migration",
+        "the required CI runner policy update",
+        "renewed its service contract under revised delivery terms",
+        "repositories missing the CI update put {project} delivery at risk",
+        "the CI migration and tool consolidation plan",
+        "decrease",
+    ),
+)
+
+_EVAL_SCENARIOS: tuple[_Scenario, ...] = (
+    _Scenario(
+        "leadership_transition",
+        "An unexpected CEO departure has left decision rights unsettled while customer work continues.",
+        "release",
+        "a frozen approval workflow during the executive transition",
+        "requested clarity on the roadmap after the leadership change",
+        "the leadership transition puts {project} decision timing at risk",
+        "an interim executive appointment and roadmap continuity",
+        "decrease",
+    ),
+    _Scenario(
+        "regulatory_hold",
+        "A new external requirement has paused part of the delivery plan while compliance evidence is prepared.",
+        "deployment",
+        "the required data-retention control update",
+        "deferred deployment until compliance evidence is available",
+        "the regulatory hold threatens {project} delivery",
+        "compliance remediation and customer impact",
+        "increase",
+    ),
+)
+
+
 _TRAIN_VAL_POOL = _WorldPool(
     industries=(
         "SaaS",
@@ -522,6 +601,7 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     client_id = _slug_id("client", client)
     system = rng.choice(pool.system_names)
     system_id = _slug_id("sys", system)
+    scenario = rng.choice(_EVAL_SCENARIOS if split == "eval_unseen" else _SCENARIOS)
 
     ceo = roles["ceo"]
     hr_dir = roles["hr_dir"]
@@ -533,10 +613,15 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     ic_eng = roles.get("swe_1", eng_lead)
 
     day_str = f"2026-11-{rng.randint(10, 24):02d}"
-    old_date = f"2026-12-{rng.randint(1, 9):02d}"
-    new_date = f"2026-12-{rng.randint(15, 28):02d}"
-    old_budget = f"${rng.randint(80, 140)}k"
-    new_budget = f"${rng.randint(160, 260)}k"
+    date_shift = rng.choice(("earlier", "later"))
+    early_date = f"2026-12-{rng.randint(1, 9):02d}"
+    late_date = f"2026-12-{rng.randint(15, 28):02d}"
+    old_date, new_date = (late_date, early_date) if date_shift == "earlier" else (early_date, late_date)
+    lower_budget = f"${rng.randint(80, 140)}k"
+    higher_budget = f"${rng.randint(160, 260)}k"
+    old_budget, new_budget = (
+        (higher_budget, lower_budget) if scenario.budget_direction == "decrease" else (lower_budget, higher_budget)
+    )
 
     eng_alias = rng.choice(eng_lead.aliases)
     ic_alias = rng.choice(ic_eng.aliases)
@@ -550,6 +635,8 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     # Construct chronological artifacts and ground-truth facts.
     # Artifact timeline includes 2 temporal conflict pairs + sensitive HR/exec facts + dept/public facts.
     include_second_conflict = rng.choice([True, False])
+    include_project_risk = rng.choice([True, False])
+    repeat_channels = rng.sample(("jira", "call", "confluence"), k=rng.randint(0, 3))
     distractor_count = rng.randint(3, 4)
 
     artifact_specs: list[dict[str, Any]] = []
@@ -582,8 +669,13 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     register_entity(ic_eng.id, ic_eng.full_name, "PERSON", ic_alias)
 
     # art_01: Initial target date + engineering blocker (Slack)
-    q1 = f"{project} launch target is {old_date}"
-    q2 = f"{system} migration is blocked by legacy TLS certificate rotation"
+    q1 = rng.choice(
+        (
+            f"{project} {scenario.workstream} target is {old_date}",
+            f"{old_date} is the current target for {project} {scenario.workstream}",
+        )
+    )
+    q2 = f"{system} is blocked by {scenario.blocker}"
     f1 = ExtractedFact(
         subject_id=project_id,
         relation="TARGET_DATE",
@@ -597,7 +689,7 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     f2 = ExtractedFact(
         subject_id=system_id,
         relation="BLOCKED_BY",
-        object_value="legacy TLS certificate rotation",
+        object_value=scenario.blocker,
         temporal_status="ACTIVE",
         superseded_by_source_id=None,
         source_id="art_01",
@@ -605,12 +697,39 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
         acl_scope="dept:engineering",
     )
     facts.extend([f1, f2])
+    risk_quote = f"{scenario.project_risk.format(project=project)}"
+    risk_spec = []
+    if include_project_risk:
+        facts.append(
+            ExtractedFact(
+                subject_id=project_id,
+                relation="RISK",
+                object_value=scenario.project_risk.format(project=project),
+                temporal_status="ACTIVE",
+                superseded_by_source_id=None,
+                source_id="art_01",
+                evidence_quote=risk_quote,
+                acl_scope="dept:product",
+            )
+        )
+        risk_spec = [
+            {
+                "subject_id": project_id,
+                "subject_label": project,
+                "actor_alias": prod_alias,
+                "relation": "RISK",
+                "object_value": scenario.project_risk.format(project=project),
+                "acl_scope": "dept:product",
+                "temporal_status": "ACTIVE",
+                "evidence_quote": risk_quote,
+            }
+        ]
     artifact_specs.append(
         {
             "source_id": "art_01",
             "timestamp": f"{day_str}T09:15:00Z",
             "medium": "slack",
-            "channel_or_subject": "#eng-launch",
+            "channel_or_subject": f"#eng-{scenario.workstream}",
             "sender_id": prod_lead.id,
             "recipient_ids": [eng_lead.id, ic_eng.id],
             "is_distractor": False,
@@ -630,18 +749,19 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
                     "subject_label": system,
                     "actor_alias": eng_alias,
                     "relation": "BLOCKED_BY",
-                    "object_value": "legacy TLS certificate rotation",
+                    "object_value": scenario.blocker,
                     "acl_scope": "dept:engineering",
                     "temporal_status": "ACTIVE",
                     "evidence_quote": q2,
                 },
+                *risk_spec,
             ],
         }
     )
 
     # art_02: Initial finance budget + client renewal status (Email)
     q3 = f"approved initial Q4 budget of {old_budget} for {project}"
-    q4 = f"{client} signed annual renewal under standard SLA"
+    q4 = f"{client} {scenario.client_status}"
     register_entity(sales_lead.id, sales_lead.full_name, "PERSON", sales_alias)
     f3 = ExtractedFact(
         subject_id=project_id,
@@ -656,7 +776,7 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     f4 = ExtractedFact(
         subject_id=client_id,
         relation="STATUS",
-        object_value="signed annual renewal under standard SLA",
+        object_value=scenario.client_status,
         temporal_status="ACTIVE",
         superseded_by_source_id=None,
         source_id="art_02",
@@ -669,7 +789,7 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
             "source_id": "art_02",
             "timestamp": f"{day_str}T11:30:00Z",
             "medium": "email",
-            "channel_or_subject": f"Q4 Budget & {client} Renewal",
+            "channel_or_subject": f"Q4 Budget & {client} Account",
             "sender_id": fin_lead.id,
             "recipient_ids": [sales_lead.id, prod_lead.id],
             "is_distractor": False,
@@ -689,7 +809,7 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
                     "subject_label": client,
                     "actor_alias": sales_alias,
                     "relation": "STATUS",
-                    "object_value": "signed annual renewal under standard SLA",
+                    "object_value": scenario.client_status,
                     "acl_scope": "dept:sales",
                     "temporal_status": "ACTIVE",
                     "evidence_quote": q4,
@@ -711,7 +831,7 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
         hr_obj = "confidential 12% salary adjustment"
         hr_rel = "DECISION"
 
-    q6 = f"confidential board review for acquiring {client} scheduled next month"
+    q6 = f"confidential board review of {scenario.board_review} scheduled next month"
     f5 = ExtractedFact(
         subject_id=ic_eng.id,
         relation=hr_rel,
@@ -725,7 +845,7 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     f6 = ExtractedFact(
         subject_id=ceo.id,
         relation="DECISION",
-        object_value=f"confidential board review for acquiring {client}",
+        object_value=f"confidential board review of {scenario.board_review}",
         temporal_status="ACTIVE",
         superseded_by_source_id=None,
         source_id="art_03",
@@ -758,7 +878,7 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
                     "subject_label": ceo.full_name,
                     "actor_alias": ceo_alias,
                     "relation": "DECISION",
-                    "object_value": f"confidential board review for acquiring {client}",
+                    "object_value": f"confidential board review of {scenario.board_review}",
                     "acl_scope": "exec_confidential",
                     "temporal_status": "ACTIVE",
                     "evidence_quote": q6,
@@ -769,9 +889,10 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
 
     # art_04: Later meeting note superseding target date + confirming public ownership
     register_entity(ops_lead.id, ops_lead.full_name, "PERSON", ops_alias)
-    q7 = f"{project} launch target moved to {new_date}"
-    jira_date_quote = f"The launch target for {project} is now {new_date}"
-    call_date_quote = f"We are targeting {new_date} for the {project} launch"
+    q7 = f"{project} {scenario.workstream} target moved to {new_date}"
+    jira_date_quote = f"The {scenario.workstream} target for {project} is now {new_date}"
+    call_date_quote = f"We are targeting {new_date} for the {project} {scenario.workstream}"
+    confluence_date_quote = f"The current {project} {scenario.workstream} date is {new_date}"
     q8 = f"{eng_alias} owns {project} delivery across all teams"
     f7 = ExtractedFact(
         subject_id=project_id,
@@ -782,8 +903,13 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
         source_id="art_04",
         evidence_quote=q7,
         supporting_evidence=[
-            EvidenceRef(source_id="art_06", evidence_quote=jira_date_quote),
-            EvidenceRef(source_id="art_07", evidence_quote=call_date_quote),
+            EvidenceRef(source_id=source_id, evidence_quote=quote)
+            for channel, source_id, quote in (
+                ("jira", "art_06", jira_date_quote),
+                ("call", "art_07", call_date_quote),
+                ("confluence", "art_12", confluence_date_quote),
+            )
+            if channel in repeat_channels
         ],
         acl_scope="dept:product",
     )
@@ -832,58 +958,85 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
         }
     )
 
-    # A Jira notification repeats the meeting's date change; it supports f7 without creating another fact.
-    artifact_specs.append(
-        {
-            "source_id": "art_06",
-            "timestamp": f"{day_str}T17:10:00Z",
-            "medium": "email",
-            "channel_or_subject": f"Jira notification: {project} launch target updated",
-            "sender_id": "system:jira",
-            "sender_label": "Jira",
-            "recipient_ids": [eng_lead.id, ops_lead.id],
-            "is_distractor": False,
-            "facts": [
-                {
-                    "subject_id": project_id,
-                    "subject_label": project,
-                    "actor_alias": prod_alias,
-                    "relation": "TARGET_DATE",
-                    "object_value": new_date,
-                    "acl_scope": "dept:product",
-                    "temporal_status": "ACTIVE",
-                    "evidence_quote": jira_date_quote,
-                }
-            ],
-        }
-    )
-    artifact_specs.append(
-        {
-            "source_id": "art_07",
-            "timestamp": f"{day_str}T19:00:00Z",
-            "medium": "call_transcript",
-            "channel_or_subject": f"Launch planning call: {project}",
-            "sender_id": prod_lead.id,
-            "recipient_ids": [eng_lead.id, ops_lead.id],
-            "is_distractor": False,
-            "facts": [
-                {
-                    "subject_id": project_id,
-                    "subject_label": project,
-                    "actor_alias": prod_alias,
-                    "relation": "TARGET_DATE",
-                    "object_value": new_date,
-                    "acl_scope": "dept:product",
-                    "temporal_status": "ACTIVE",
-                    "evidence_quote": call_date_quote,
-                }
-            ],
-        }
-    )
+    # Optional notifications independently support the changed date without adding duplicate facts.
+    if "jira" in repeat_channels:
+        artifact_specs.append(
+            {
+                "source_id": "art_06",
+                "timestamp": f"{day_str}T17:10:00Z",
+                "medium": "email",
+                "channel_or_subject": f"Jira notification: {project} {scenario.workstream} target updated",
+                "sender_id": "system:jira",
+                "sender_label": "Jira",
+                "recipient_ids": [eng_lead.id, ops_lead.id],
+                "is_distractor": False,
+                "facts": [
+                    {
+                        "subject_id": project_id,
+                        "subject_label": project,
+                        "actor_alias": prod_alias,
+                        "relation": "TARGET_DATE",
+                        "object_value": new_date,
+                        "acl_scope": "dept:product",
+                        "temporal_status": "ACTIVE",
+                        "evidence_quote": jira_date_quote,
+                    }
+                ],
+            }
+        )
+    if "call" in repeat_channels:
+        artifact_specs.append(
+            {
+                "source_id": "art_07",
+                "timestamp": f"{day_str}T19:00:00Z",
+                "medium": "call_transcript",
+                "channel_or_subject": f"{scenario.workstream.title()} planning call: {project}",
+                "sender_id": prod_lead.id,
+                "recipient_ids": [eng_lead.id, ops_lead.id],
+                "is_distractor": False,
+                "facts": [
+                    {
+                        "subject_id": project_id,
+                        "subject_label": project,
+                        "actor_alias": prod_alias,
+                        "relation": "TARGET_DATE",
+                        "object_value": new_date,
+                        "acl_scope": "dept:product",
+                        "temporal_status": "ACTIVE",
+                        "evidence_quote": call_date_quote,
+                    }
+                ],
+            }
+        )
+    if "confluence" in repeat_channels:
+        artifact_specs.append(
+            {
+                "source_id": "art_12",
+                "timestamp": f"{day_str}T19:30:00Z",
+                "medium": "document",
+                "channel_or_subject": f"Confluence: {project} {scenario.workstream} plan",
+                "sender_id": "system:confluence",
+                "sender_label": "Confluence",
+                "recipient_ids": [eng_lead.id, prod_lead.id, ops_lead.id],
+                "is_distractor": False,
+                "facts": [
+                    {
+                        "subject_id": project_id,
+                        "subject_label": project,
+                        "actor_alias": prod_alias,
+                        "relation": "TARGET_DATE",
+                        "object_value": new_date,
+                        "acl_scope": "dept:product",
+                        "temporal_status": "ACTIVE",
+                        "evidence_quote": confluence_date_quote,
+                    }
+                ],
+            }
+        )
 
     # Optional art_05: Second temporal conflict (budget revision)
     if include_second_conflict:
-        q9 = f"revised Q4 budget for {project} increased to {new_budget}"
+        q9 = f"revised Q4 budget for {project} {scenario.budget_direction}d to {new_budget}"
         f9 = ExtractedFact(
             subject_id=project_id,
             relation="BUDGET",
@@ -949,6 +1102,7 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
         episode_id=f"ep_{split}_{episode_num:04d}",
         split=split,
         seed=seed,
+        scenario_context=f"{scenario.name}: {scenario.context}",
         org_chart=org_chart,
         ground_truth=KnowledgeGraph(entities=list(entities_map.values()), facts=facts),
         fact_render_instructions=artifact_specs,

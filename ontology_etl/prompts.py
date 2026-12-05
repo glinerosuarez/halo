@@ -81,7 +81,7 @@ def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, st
         "threads, emails, meeting notes, call transcripts, and documents should read differently. "
         "For each factual artifact, include every evidence_quote verbatim exactly once. You may add natural "
         "greetings, questions, reactions, and connective prose, but add NO new assertion about ownership, "
-        "approvals, scope, status, dates, money, policy, decisions, commitments, or required actions. "
+        "approvals, scope, status, dates, money, policy, decisions, commitments, or mandatory actions. "
         "Do not invent earlier discussions, reasons for a change, resource constraints, vendor/client roles, "
         "ticket watchers, or follow-up tasks. Do not describe a client as a vendor. "
         "Do not infer an approver or decision-maker from the sender or recipients. For background artifacts, "
@@ -92,6 +92,7 @@ def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, st
     render_spec = {
         "company_name": blueprint.org_chart.company_name,
         "industry": blueprint.org_chart.industry,
+        "scenario_context": blueprint.scenario_context,
         "known_entities": [
             {"name": entity.canonical_name, "type": entity.entity_type} for entity in blueprint.ground_truth.entities
         ],
@@ -131,22 +132,44 @@ def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, st
     ]
 
 
-def build_nebius_audit_prompt(blueprint: EpisodeBlueprint, bodies: dict[str, str]) -> list[dict[str, str]]:
+def build_nebius_audit_prompt(
+    blueprint: EpisodeBlueprint,
+    bodies: dict[str, str],
+    *,
+    adversarial: bool = False,
+    source_ids: set[str] | None = None,
+) -> list[dict[str, str]]:
     """Ask for an independent claim audit of generated artifact bodies."""
+    single_source = source_ids is not None and len(source_ids) == 1
     system_prompt = (
-        "You audit a synthetic company dataset for unlabeled claims. Return ONLY a JSON object mapping "
-        'every source_id to ["exact offending text", ...]. Every listed string must be copied from that '
+        "You audit a synthetic company dataset for unlabeled claims. "
+        + (
+            'Return ONLY {"unsupported_claims": ["exact offending text", ...]}. '
+            if single_source
+            else 'Return ONLY a JSON object mapping every source_id to ["exact offending text", ...]. '
+        )
+        + "Every listed string must be copied from that "
         "source's generated body, not from the planned background text or your own paraphrase. "
-        "List every statement in the generated body that is not entailed by that artifact's planned "
-        "evidence_quotes or background_text. Include implied actors, approvals, status, dates, money, "
-        "policy, decisions, commitments, and required actions. A sender, recipient, subject, or company "
+        "List every material company claim in the generated body that is not entailed by that artifact's planned "
+        "evidence_quotes or background_text. Material claims include actors, approvals, status, dates, money, "
+        "policy, decisions, commitments, access rights, and mandatory actions. A sender, recipient, subject, or company "
         "name is context, not proof of an action. For example, 'on track', 'Julian approved', and "
         "'Update Jira tickets' are unsupported unless explicitly planned. Also flag invented previous "
         "discussions, resource explanations, watcher status, and calling a CLIENT a vendor. "
         "Headers, dates, sender names, and participant names copied from supplied artifact metadata are "
-        "permitted. Ignore greetings, sign-offs, "
-        "and neutral connective wording. Be strict; an empty list means the body adds no claims."
+        "permitted. Do not flag greetings, thanks, invitations to talk, generic requests for feedback, "
+        "section labels, or neutral connective wording. A phrase like 'current status' or 'circle back' "
+        "does not assert a status. Be strict about material facts; an empty list means there are no "
+        "unsupported material claims. Check unsupported superlatives, attachments or documents said to "
+        "exist, completed conversations, effective dates, access rights, and implied approvals."
     )
+    if adversarial:
+        system_prompt += (
+            " Independently challenge the apparent clean result. Check every sentence and clause for a "
+            "material claim implied by role, chronology, notification metadata, causal language, or a mandatory follow-up. "
+            "A planned quote supports only its own claim, not neighboring inferences. Copy the smallest exact "
+            "offending span from the body for each finding. Do not flag polite speech or metadata headers."
+        )
     audit_spec = [
         {
             "source_id": spec["source_id"],
@@ -156,10 +179,19 @@ def build_nebius_audit_prompt(blueprint: EpisodeBlueprint, bodies: dict[str, str
             "sender_id": spec["sender_id"],
             "recipient_ids": spec["recipient_ids"],
             "evidence_quotes": [fact["evidence_quote"] for fact in spec["facts"]],
+            "planned_facts": [
+                {
+                    "subject": fact["subject_label"],
+                    "relation": fact["relation"],
+                    "object": fact["object_value"],
+                }
+                for fact in spec["facts"]
+            ],
             "background_text": spec.get("distractor_text", ""),
             "body": bodies[spec["source_id"]],
         }
         for spec in blueprint.fact_render_instructions
+        if source_ids is None or spec["source_id"] in source_ids
     ]
     audit_context = {
         "known_entities": [

@@ -14,6 +14,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import ontology_etl.render_corpus as renderer  # noqa: E402
+import ontology_etl.review_corpus as reviewer  # noqa: E402
 from ontology_etl import (  # noqa: E402
     OntologyExtractionOutput,
     build_extraction_messages,
@@ -109,11 +110,11 @@ def test_hallucinated_provenance_penalty() -> None:
 
 
 def test_repeated_evidence_is_one_fact_and_missing_support_loses_credit() -> None:
-    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    blueprint = generate_blueprint("train", seed=1002, episode_num=0)
     episode = render_deterministic_fixture(blueprint)
     repeated = next(fact for fact in episode.ground_truth.facts if fact.supporting_evidence)
     assert repeated.source_id == "art_04"
-    assert [ref.source_id for ref in repeated.supporting_evidence] == ["art_06", "art_07"]
+    assert len(repeated.supporting_evidence) == 2
     for ref in repeated.supporting_evidence:
         assert ref.evidence_quote in next(art.body for art in episode.artifacts if art.source_id == ref.source_id)
 
@@ -126,13 +127,13 @@ def test_repeated_evidence_is_one_fact_and_missing_support_loses_credit() -> Non
     assert result.composite_reward < 1.0
 
     matching["supporting_evidence"] = [
-        {"source_id": "art_06", "evidence_quote": "invented Jira quote"},
+        {"source_id": repeated.supporting_evidence[0].source_id, "evidence_quote": "invented quote"},
         repeated.supporting_evidence[1].model_dump(),
     ]
     result = verify_episode(json.dumps(payload), episode)
     assert result.provenance_grounding_rate < 1.0
 
-    matching["source_id"] = "art_06"
+    matching["source_id"] = repeated.supporting_evidence[0].source_id
     matching["evidence_quote"] = repeated.supporting_evidence[0].evidence_quote
     matching["supporting_evidence"] = [
         {"source_id": "art_04", "evidence_quote": repeated.evidence_quote},
@@ -191,6 +192,30 @@ def test_routine_messages_are_input_without_gold_facts() -> None:
                 assert spec["sender_id"] == next(
                     emp.id for emp in blueprint.org_chart.employees if emp.title == "Chief Executive Officer"
                 )
+
+
+def test_scenarios_vary_graph_and_artifact_shape_without_losing_evidence() -> None:
+    blueprints = [generate_blueprint("train", seed=1000 + index, episode_num=index) for index in range(64)]
+    scenarios = {blueprint.scenario_context.split(":")[0] for blueprint in blueprints}
+    artifact_counts = {len(blueprint.fact_render_instructions) for blueprint in blueprints}
+    fact_counts = {len(blueprint.ground_truth.facts) for blueprint in blueprints}
+    support_counts = {
+        sum(len(fact.supporting_evidence) for fact in blueprint.ground_truth.facts) for blueprint in blueprints
+    }
+    assert len(scenarios) == 4
+    eval_scenarios = {
+        generate_blueprint("eval_unseen", seed=500000 + index, episode_num=index).scenario_context.split(":")[0]
+        for index in range(32)
+    }
+    assert len(eval_scenarios) == 2
+    assert scenarios.isdisjoint(eval_scenarios)
+    assert len(artifact_counts) >= 3
+    assert len(fact_counts) >= 2
+    assert support_counts == {0, 1, 2, 3}
+    for blueprint in blueprints:
+        episode = render_deterministic_fixture(blueprint)
+        assert len({artifact.source_id for artifact in episode.artifacts}) == len(episode.artifacts)
+        assert verify_episode(_perfect_json_for_episode(episode), episode).composite_reward == pytest.approx(1.0)
 
 
 def test_temporal_conflict_error_reduces_temporal_accuracy() -> None:
@@ -332,3 +357,64 @@ def test_draft_preserves_variety_and_reports_claims(monkeypatch) -> None:
     assert draft["quote_issues"] == {}
     assert draft["audit_findings"]["art_03"] == ["The board review is on track."]
     assert draft["bodies"]["art_03"].endswith("The board review is on track.")
+
+
+def test_claim_scrubber_exports_only_after_clean_reviews(monkeypatch) -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    invented = " The board already approved a new contract."
+    bodies["art_03"] += invented
+    findings = {source_id: [] for source_id in bodies}
+    findings["art_03"] = [invented.strip()]
+    draft = {"blueprint": blueprint.model_dump(), "bodies": bodies, "audit_findings": findings, "audit_error": None}
+    prompts = []
+
+    def respond(messages, **kwargs):
+        prompts.append(messages[0]["content"])
+        return json.dumps({"unsupported_claims": []})
+
+    monkeypatch.setattr(reviewer, "request_completion", respond)
+    episode, report = reviewer.review_draft(draft, model="test", key="test")
+    assert report["decision"] == "auto_clean_candidate"
+    assert report["removals"] == [
+        {"source_id": "art_03", "text": invented.strip(), "removed_sentence": invented.strip()}
+    ]
+    assert invented.strip() not in next(
+        artifact.body for artifact in episode.artifacts if artifact.source_id == "art_03"
+    )
+    assert len(prompts) == 2 * len(bodies)
+    assert "Independently challenge" in prompts[len(bodies)]
+
+
+def test_claim_scrubber_quarantines_claim_overlapping_gold_quote() -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    quote = next(spec for spec in blueprint.fact_render_instructions if spec["source_id"] == "art_01")["facts"][0][
+        "evidence_quote"
+    ]
+    findings = {source_id: [] for source_id in bodies}
+    findings["art_01"] = [quote]
+    draft = {"blueprint": blueprint.model_dump(), "bodies": bodies, "audit_findings": findings, "audit_error": None}
+    episode, report = reviewer.review_draft(draft, model="test", key="test")
+    assert episode is None
+    assert report["decision"] == "quarantined"
+    assert "overlaps labeled evidence" in report["reason"]
+
+
+def test_claim_scrubber_quarantines_invented_clause_in_gold_sentence() -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    quote = next(spec for spec in blueprint.fact_render_instructions if spec["source_id"] == "art_02")["facts"][1][
+        "evidence_quote"
+    ]
+    bodies["art_02"] = bodies["art_02"].replace(quote, "The account is our largest, and " + quote)
+    findings = {source_id: [] for source_id in bodies}
+    findings["art_02"] = ["our largest"]
+    draft = {"blueprint": blueprint.model_dump(), "bodies": bodies, "audit_findings": findings, "audit_error": None}
+    episode, report = reviewer.review_draft(draft, model="test", key="test")
+    assert episode is None
+    assert report["training_ready"] is False
+    assert "overlaps labeled evidence" in report["reason"]

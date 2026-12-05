@@ -18,7 +18,7 @@ from ontology_etl.world_gen import generate_blueprint
 
 API_URL = "https://api.tokenfactory.nebius.com/v1/chat/completions"
 DEFAULT_MODEL = "Qwen/Qwen3.8-27B"
-RENDER_VERSION = 9
+RENDER_VERSION = 12
 
 
 def load_nebius_key(env_file: Path) -> str:
@@ -62,10 +62,12 @@ def request_completion(
     return content
 
 
-def parse_audit_response(blueprint: EpisodeBlueprint, response_text: str) -> dict[str, list[str]]:
+def parse_audit_response(
+    blueprint: EpisodeBlueprint, response_text: str, *, source_ids: set[str] | None = None
+) -> dict[str, list[str]]:
     """Parse a complete source-by-source audit with no omitted entries."""
     report = json.loads(response_text)
-    expected = {spec["source_id"] for spec in blueprint.fact_render_instructions}
+    expected = source_ids or {spec["source_id"] for spec in blueprint.fact_render_instructions}
     if not isinstance(report, dict) or set(report) != expected:
         raise ValueError("Audit must contain exactly the planned source IDs")
     findings = {}
@@ -193,7 +195,7 @@ def main() -> None:
     parser.add_argument("--split", choices=("train", "val", "eval_unseen"), required=True)
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--seed-base", type=int, help="First seed; defaults to a split-specific range")
-    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_drafts_v9"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_drafts_v12"))
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument(
         "--dry-run", action="store_true", help="Generate a blueprint and print request size without API calls"
@@ -228,7 +230,7 @@ def main() -> None:
         "model": args.model,
         "seed_base": seed_base,
         "api_url": API_URL,
-        "prompt_version": 13,
+        "prompt_version": 16,
         "render_version": RENDER_VERSION,
     }
     if metadata_path.exists():

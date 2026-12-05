@@ -1,0 +1,11 @@
+# Dataset iteration pilot — 2026-12-05
+
+The generator now samples four training situations: rapid customer growth, revenue pressure, supplier failure, and a CI tool migration. Unseen evaluation uses separate executive-transition and regulatory-hold situations. It varies date direction, budget direction, whether a project risk is labeled, and whether Jira, call, or Confluence artifacts independently support the changed date. Across 100 seeded training blueprints, the deterministic verifier scored the intended graph perfectly and artifact counts ranged from 7 to 12.
+
+Eight live v10 Nebius drafts covered all four situations. All preserved their planned evidence quotes. Every draft also contained material claims outside the labels (9 to 43 initial reviewer findings per episode). A whole-episode reviewer provisionally accepted one after removing nine sentences, but manual inspection found an unsupported “largest account” claim; a focused, per-artifact reviewer found it and quarantined the episode. The v11 end-to-end sample also stayed quarantined because a flagged claim shared a sentence with labeled evidence.
+
+One v12 unseen-evaluation draft used the regulatory-hold scenario. It had eight artifacts, nine labeled facts, no missing quotes, and three initial unsupported-claim findings. The sentence-level gate quarantined it because a flagged claim shared a sentence with labeled evidence.
+
+The reviewer now requests one explicit claim list per artifact and checks each response. It removes a complete sentence only when that sentence contains no labeled evidence; otherwise it quarantines the draft. A surviving episode requires two clean review passes, including one adversarial pass, and is written as `*.candidate.json` with `training_ready: false` in its review report. Candidates still require dataset QA because an LLM review can miss claims. No pilot draft or candidate is admitted to training.
+
+Before scaling, measure reviewer recall with injected unsupported claims and inspect a sample of candidate prose for readability. Add a controlled repair step for claims embedded in evidence sentences, then rerun the reviewer and quote checks. Keep train and unseen-eval companies and scenario instances disjoint.

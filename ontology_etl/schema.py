@@ -131,6 +131,7 @@ class EpisodeBlueprint(BaseModel):
     episode_id: str
     split: SplitName
     seed: int
+    scenario_context: str = ""
     org_chart: CompanyOrgChart
     ground_truth: KnowledgeGraph
     fact_render_instructions: list[dict[str, Any]]
