@@ -1,9 +1,10 @@
-"""Prompt builders for Sovereign Ontology ETL extraction and Nebius prose rendering."""
+"""Prompt builders for ontology extraction and Nebius style selection."""
 
 from __future__ import annotations
 
 import json
 
+from ontology_etl.render_styles import DISTRACTOR_BODIES, STYLE_TEMPLATES
 from ontology_etl.schema import CompanyOrgChart, EnterpriseArtifact, EpisodeBlueprint
 
 _EXTRACTION_SYSTEM_PROMPT = """You are a Sovereign Ontology ETL engine converting internal enterprise communications into a strict, auditable JSON Knowledge Graph.
@@ -73,41 +74,37 @@ def build_extraction_messages(
 
 
 def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, str]]:
-    """Build rendering instructions for Phase 2 Nebius Token Factory prose generation."""
+    """Ask Nebius to choose approved surface forms for each artifact."""
     system_prompt = (
-        "You convert structured enterprise event specs into realistic workplace prose "
-        "(Slack threads, emails, and meeting notes).\n"
-        "Rules:\n"
-        "1. Return ONLY a JSON object mapping each `source_id` to its rendered `body` string.\n"
-        "2. For every non-distractor fact listed under `facts`, you MUST embed the exact "
-        "`evidence_quote` string verbatim (character-for-character) inside that artifact's `body`.\n"
-        "3. Use the specified `actor_alias` naturally instead of repeating full formal names.\n"
-        "4. Add only greetings, sign-offs, and neutral connective words around the required quotes. "
-        "Do not add any new claim about ownership, scope, status, dates, money, approvals, or decisions, "
-        "even if it seems implied by a quote.\n"
-        "5. For distractor items, write realistic casual chatter containing no project, client, budget, HR, or exec facts."
+        "Choose an approved presentation style for each workplace artifact. "
+        "Return ONLY one JSON object mapping every source_id to one choice object. "
+        'For a factual artifact return exactly {"style": "<allowed style ID>"}. '
+        'For a distractor return exactly {"distractor": "<allowed distractor ID>"}. '
+        "Do not write message bodies, facts, explanations, or extra fields. "
+        "The application inserts the fixed evidence quotes and assembles the final text."
     )
 
     render_spec = {
         "company_name": blueprint.org_chart.company_name,
         "industry": blueprint.org_chart.industry,
-        "employees": [
+        "style_options": {medium: list(styles) for medium, styles in STYLE_TEMPLATES.items()},
+        "distractor_options": list(DISTRACTOR_BODIES),
+        "artifacts": [
             {
-                "id": emp.id,
-                "full_name": emp.full_name,
-                "aliases": emp.aliases,
-                "title": emp.title,
-                "department": emp.department,
+                "source_id": spec["source_id"],
+                "medium": spec["medium"],
+                "channel_or_subject": spec["channel_or_subject"],
+                "is_distractor": spec["is_distractor"],
+                "evidence_quotes": [fact["evidence_quote"] for fact in spec["facts"]],
             }
-            for emp in blueprint.org_chart.employees
+            for spec in blueprint.fact_render_instructions
         ],
-        "artifacts_to_render": blueprint.fact_render_instructions,
     }
 
     return [
         {"role": "system", "content": system_prompt},
         {
             "role": "user",
-            "content": f"Render realistic workplace message bodies for each artifact:\n```json\n{json.dumps(render_spec, indent=2)}\n```",
+            "content": f"Choose one permitted option per artifact:\n```json\n{json.dumps(render_spec, indent=2)}\n```",
         },
     ]

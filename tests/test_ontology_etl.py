@@ -21,7 +21,8 @@ from ontology_etl import (  # noqa: E402
     render_deterministic_fixture,
     verify_episode,
 )
-from ontology_etl.render_corpus import assemble_episode  # noqa: E402
+from ontology_etl.render_corpus import assemble_episode, verify_existing_episode  # noqa: E402
+from ontology_etl.render_styles import DISTRACTOR_BODIES, STYLE_TEMPLATES  # noqa: E402
 
 
 def _perfect_json_for_episode(episode) -> str:
@@ -34,12 +35,8 @@ def _perfect_json_for_episode(episode) -> str:
 
 def test_zero_contamination_between_train_and_eval_unseen() -> None:
     """Train and eval_unseen splits must share zero industries, companies, people, or projects."""
-    train_blueprints = [
-        generate_blueprint("train", seed=1000 + i, episode_num=i) for i in range(50)
-    ]
-    eval_blueprints = [
-        generate_blueprint("eval_unseen", seed=5000 + i, episode_num=i) for i in range(50)
-    ]
+    train_blueprints = [generate_blueprint("train", seed=1000 + i, episode_num=i) for i in range(50)]
+    eval_blueprints = [generate_blueprint("eval_unseen", seed=5000 + i, episode_num=i) for i in range(50)]
 
     train_industries = {bp.org_chart.industry for bp in train_blueprints}
     eval_industries = {bp.org_chart.industry for bp in eval_blueprints}
@@ -49,12 +46,8 @@ def test_zero_contamination_between_train_and_eval_unseen() -> None:
     eval_companies = {bp.org_chart.company_name for bp in eval_blueprints}
     assert train_companies.isdisjoint(eval_companies)
 
-    train_people = {
-        emp.full_name for bp in train_blueprints for emp in bp.org_chart.employees
-    }
-    eval_people = {
-        emp.full_name for bp in eval_blueprints for emp in bp.org_chart.employees
-    }
+    train_people = {emp.full_name for bp in train_blueprints for emp in bp.org_chart.employees}
+    eval_people = {emp.full_name for bp in eval_blueprints for emp in bp.org_chart.employees}
     assert train_people.isdisjoint(eval_people)
 
     train_projects = {
@@ -103,9 +96,7 @@ def test_hallucinated_provenance_penalty() -> None:
     bp = generate_blueprint("train", seed=7, episode_num=1)
     episode = render_deterministic_fixture(bp)
     payload = json.loads(_perfect_json_for_episode(episode))
-    payload["graph"]["facts"][0]["evidence_quote"] = (
-        "this fabricated sentence never appears in the artifact"
-    )
+    payload["graph"]["facts"][0]["evidence_quote"] = "this fabricated sentence never appears in the artifact"
 
     res = verify_episode(json.dumps(payload), episode)
     assert res.schema_valid is True
@@ -185,21 +176,85 @@ def test_prompt_builders_include_required_context() -> None:
     render_msgs = build_nebius_render_prompt(bp)
     assert len(render_msgs) == 2
     assert bp.org_chart.company_name in render_msgs[1]["content"]
-    assert "evidence_quote" in render_msgs[0]["content"]
+    assert "evidence_quotes" in render_msgs[1]["content"]
+    assert "Do not write message bodies" in render_msgs[0]["content"]
 
 
-def test_rendered_episode_rejects_missing_or_changed_evidence() -> None:
+def test_rendered_episode_uses_only_approved_surface_forms() -> None:
     blueprint = generate_blueprint("train", seed=88, episode_num=7)
-    fixture = render_deterministic_fixture(blueprint)
-    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
-    rendered = assemble_episode(blueprint, json.dumps(bodies))
+    choices = {
+        spec["source_id"]: (
+            {"distractor": "coffee"}
+            if spec["is_distractor"]
+            else {"style": "update"}
+            if spec["medium"] in {"slack", "email"}
+            else {"style": "summary"}
+        )
+        for spec in blueprint.fact_render_instructions
+    }
+    rendered = assemble_episode(blueprint, json.dumps(choices))
     assert rendered.ground_truth == blueprint.ground_truth
+    verify_existing_episode(blueprint, rendered)
+    by_source = {artifact.source_id: artifact for artifact in rendered.artifacts}
+    for spec in blueprint.fact_render_instructions:
+        body = by_source[spec["source_id"]].body
+        if spec["is_distractor"]:
+            assert body == DISTRACTOR_BODIES["coffee"]
+        else:
+            assert all(body.count(fact["evidence_quote"]) == 1 for fact in spec["facts"])
+            assert body.startswith(("Quick update:", "Hi ", "Summary:"))
 
     source = blueprint.fact_render_instructions[0]["source_id"]
-    bodies[source] = "The meeting happened, but its exact evidence is absent."
-    with pytest.raises(ValueError, match="Missing verbatim evidence"):
-        assemble_episode(blueprint, json.dumps(bodies))
+    choices[source] = {"style": "update", "body": "Julian approved a new budget"}
+    with pytest.raises(ValueError, match="Invalid style choice"):
+        assemble_episode(blueprint, json.dumps(choices))
 
-    del bodies[source]
+    choices[source] = "Julian approved a new budget"
+    with pytest.raises(ValueError, match="must be a JSON object"):
+        assemble_episode(blueprint, json.dumps(choices))
+
+    choices[source] = {"style": "invented style"}
+    with pytest.raises(ValueError, match="Invalid style choice"):
+        assemble_episode(blueprint, json.dumps(choices))
+
+    del choices[source]
     with pytest.raises(ValueError, match="Source IDs differ"):
-        assemble_episode(blueprint, json.dumps(bodies))
+        assemble_episode(blueprint, json.dumps(choices))
+
+
+def test_saved_episode_with_invented_claim_cannot_be_reused() -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    choices = {
+        spec["source_id"]: {"distractor": "lunch"} if spec["is_distractor"] else {"style": "plain"}
+        for spec in blueprint.fact_render_instructions
+    }
+    for spec in blueprint.fact_render_instructions:
+        if not spec["is_distractor"] and spec["medium"] == "email":
+            choices[spec["source_id"]] = {"style": "brief"}
+        elif not spec["is_distractor"] and spec["medium"] == "meeting_note":
+            choices[spec["source_id"]] = {"style": "notes"}
+    episode = assemble_episode(blueprint, json.dumps(choices))
+    episode.artifacts[0].body += " Julian approved an extra budget."
+    with pytest.raises(ValueError, match="outside approved surface forms"):
+        verify_existing_episode(blueprint, episode)
+
+
+def test_all_approved_styles_preserve_quotes_without_model_prose() -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    for medium, styles in STYLE_TEMPLATES.items():
+        for style in styles:
+            choices = {
+                spec["source_id"]: (
+                    {"distractor": "lunch"}
+                    if spec["is_distractor"]
+                    else {"style": style if spec["medium"] == medium else next(iter(STYLE_TEMPLATES[spec["medium"]]))}
+                )
+                for spec in blueprint.fact_render_instructions
+            }
+            episode = assemble_episode(blueprint, json.dumps(choices))
+            by_source = {artifact.source_id: artifact for artifact in episode.artifacts}
+            for spec in blueprint.fact_render_instructions:
+                if spec["medium"] == medium and not spec["is_distractor"]:
+                    body = by_source[spec["source_id"]].body
+                    for fact in spec["facts"]:
+                        assert body.count(fact["evidence_quote"]) == 1
