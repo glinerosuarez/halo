@@ -21,6 +21,7 @@ from ontology_etl import (  # noqa: E402
     render_deterministic_fixture,
     verify_episode,
 )
+from ontology_etl.render_corpus import assemble_episode  # noqa: E402
 
 
 def _perfect_json_for_episode(episode) -> str:
@@ -185,3 +186,20 @@ def test_prompt_builders_include_required_context() -> None:
     assert len(render_msgs) == 2
     assert bp.org_chart.company_name in render_msgs[1]["content"]
     assert "evidence_quote" in render_msgs[0]["content"]
+
+
+def test_rendered_episode_rejects_missing_or_changed_evidence() -> None:
+    blueprint = generate_blueprint("train", seed=88, episode_num=7)
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    rendered = assemble_episode(blueprint, json.dumps(bodies))
+    assert rendered.ground_truth == blueprint.ground_truth
+
+    source = blueprint.fact_render_instructions[0]["source_id"]
+    bodies[source] = "The meeting happened, but its exact evidence is absent."
+    with pytest.raises(ValueError, match="Missing verbatim evidence"):
+        assemble_episode(blueprint, json.dumps(bodies))
+
+    del bodies[source]
+    with pytest.raises(ValueError, match="Source IDs differ"):
+        assemble_episode(blueprint, json.dumps(bodies))
