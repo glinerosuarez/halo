@@ -710,8 +710,8 @@ def test_upload_dataset_staging_and_card(tmp_path) -> None:
 
     corpus_dir = tmp_path / "corpus"
     corpus_dir.mkdir()
-    (corpus_dir / "train_sft.jsonl").write_text('{"messages": []}\n')
-    (corpus_dir / "val_sft.jsonl").write_text('{"messages": []}\n')
+    (corpus_dir / "train_sft.jsonl").write_text('{"messages": [{"role": "user", "content": "hi"}]}\n')
+    (corpus_dir / "val_sft.jsonl").write_text('{"messages": [{"role": "user", "content": "yo"}]}\n')
     (corpus_dir / "eval_unseen_episodes.jsonl").write_text('{"episode_id": "ep_0"}\n')
     (corpus_dir / "manifest.json").write_text(
         json.dumps(
@@ -737,6 +737,8 @@ def test_upload_dataset_staging_and_card(tmp_path) -> None:
     assert "data/validation-00000-of-00001.jsonl" in files
     assert "artifacts/eval_unseen_episodes.jsonl" in files
     assert "artifacts/manifest.json" in files
+    staged_train = json.loads((staging_dir / "data/train-00000-of-00001.jsonl").read_text().splitlines()[0])
+    assert list(staged_train["messages"][0].keys()) == ["content", "role"]
 
     card = (staging_dir / "README.md").read_text()
     assert "split: train" in card
@@ -772,3 +774,15 @@ def test_modal_runners_import_and_sft_config_matches_halo_schema() -> None:
     assert cfg["packing"] is False
     assert cfg["report_to"] == "none"
     assert modal_eval.BASE_MODEL_ID == "mistralai/Ministral-3-8B-Instruct-2512-BF16"
+
+
+def test_resolve_adapter_dir_picks_latest_checkpoint(tmp_path) -> None:
+    """resolve_adapter_dir must pick the highest-step checkpoint-* subdir when root has none."""
+    import ontology_etl.modal_train as modal_train
+
+    run_dir = tmp_path / "run"
+    (run_dir / "checkpoint-59").mkdir(parents=True)
+    (run_dir / "checkpoint-59" / "adapter_config.json").write_text("{}")
+    (run_dir / "checkpoint-177").mkdir(parents=True)
+    (run_dir / "checkpoint-177" / "adapter_config.json").write_text("{}")
+    assert modal_train.resolve_adapter_dir(run_dir) == run_dir / "checkpoint-177"

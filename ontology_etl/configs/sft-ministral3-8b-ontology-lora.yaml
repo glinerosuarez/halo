@@ -11,7 +11,7 @@ use_liger_kernel: false               # Liger has no applier for mistral3; setti
 # Replace first entry with your public/private HF dataset repo (or local JSONL dir with train/validation) before launch.
 # Second entry adds ~72 general-capability replay rows (~15% of 400 ontology train rows) without altering validation.
 dataset:
-  - glinerosuarez/sovereign-ontology-etl-v1
+  - Glisu/sovereign-ontology-etl-v1
   - HuggingFaceH4/ultrachat_200k@train_sft
 dataset_ratio:
   - 1.0

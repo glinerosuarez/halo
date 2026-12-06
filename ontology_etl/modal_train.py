@@ -25,7 +25,10 @@ app = modal.App("halo-ontology-sft")
 image = (
     modal.Image.from_registry("public.ecr.aws/whitecircle/halo:blackwell-1.3.0")
     .entrypoint([])
-    .run_commands("pip install --upgrade 'typing_extensions>=4.14' 'aiohttp>=3.12' 'whitehalo==1.3.0'")
+    .run_commands(
+        "pip install --upgrade 'typing_extensions>=4.14' 'aiohttp>=3.12' 'whitehalo==1.3.0' "
+        "grpclib cbor2 synchronicity toml watchfiles types-certifi types-toml"
+    )
     .env(
         {
             "PYTHONPATH": "/workspace",
@@ -101,6 +104,59 @@ def build_sft_config_yaml(**kwargs: Any) -> str:
     return yaml.safe_dump(build_sft_config_dict(**kwargs), sort_keys=False)
 
 
+def resolve_adapter_dir(output_dir: Path) -> Path:
+    """Resolve either output_dir itself or its highest-step checkpoint-* dir containing adapter_config.json."""
+    if (output_dir / "adapter_config.json").exists():
+        return output_dir
+    candidates: list[tuple[int, Path]] = []
+    if output_dir.exists():
+        for child in output_dir.iterdir():
+            if child.is_dir() and child.name.startswith("checkpoint-") and (child / "adapter_config.json").exists():
+                suffix = child.name.removeprefix("checkpoint-")
+                step = int(suffix) if suffix.isdigit() else -1
+                candidates.append((step, child))
+    if not candidates:
+        raise FileNotFoundError(f"No adapter_config.json found in {output_dir} or its checkpoint-* subdirectories")
+    candidates.sort(key=lambda item: item[0])
+    return candidates[-1][1]
+
+
+def _merge_and_push_adapter(*, adapter_root: Path, merged_dir: Path, run_name: str, hub_model_id: str) -> str:
+    """Merge the latest PEFT adapter into BF16 weights and optionally upload privately to Hugging Face."""
+    import os
+    import subprocess
+    import sys
+
+    resolved_adapter = resolve_adapter_dir(adapter_root)
+    os.chdir("/workspace")
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/after_training/merge_peft_adapters.py",
+            "--adapter_dir",
+            str(resolved_adapter),
+            "--output_dir",
+            str(merged_dir),
+            "--dtype",
+            "bfloat16",
+        ],
+        check=True,
+    )
+
+    if hub_model_id.strip():
+        from huggingface_hub import HfApi
+
+        api = HfApi(token=os.environ.get("HF_TOKEN"))
+        api.create_repo(repo_id=hub_model_id.strip(), repo_type="model", private=True, exist_ok=True)
+        api.upload_folder(
+            folder_path=str(merged_dir),
+            repo_id=hub_model_id.strip(),
+            repo_type="model",
+            commit_message=f"Upload merged {run_name} checkpoint (private)",
+        )
+    return str(resolved_adapter)
+
+
 @app.function(
     image=image,
     gpu="B200",
@@ -121,18 +177,17 @@ def train_sft(
     """Run Halo LoRA SFT on 1x B200, merge adapter into BF16 checkpoint, and commit Volume."""
     import os
     import subprocess
-    import sys
 
     for subdir in ("hf", "hf/datasets", "tmp", "checkpoints", "merged", "evals"):
         (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
 
-    adapter_dir = f"/mnt/halo/checkpoints/{run_name}"
-    merged_dir = f"/mnt/halo/merged/{run_name}"
+    adapter_root = Path(f"/mnt/halo/checkpoints/{run_name}")
+    merged_dir = Path(f"/mnt/halo/merged/{run_name}")
     cfg_path = Path("/tmp/sft_config.yaml")
     cfg_path.write_text(
         build_sft_config_yaml(
             dataset_repo=dataset_repo,
-            output_dir=adapter_dir,
+            output_dir=str(adapter_root),
             replay_ratio=replay_ratio,
             epochs=epochs,
             lora_r=lora_r,
@@ -146,46 +201,53 @@ def train_sft(
         ["halo", "launch", "sft", str(cfg_path), "-n", "1", "--", "--report_to=none"],
         check=True,
     )
+    volume.commit()
 
-    # Merge LoRA adapters so vLLM can serve the dense mistral3 checkpoint cleanly.
-    subprocess.run(
-        [
-            sys.executable,
-            "scripts/after_training/merge_peft_adapters.py",
-            "--adapter_dir",
-            adapter_dir,
-            "--output_dir",
-            merged_dir,
-            "--dtype",
-            "bfloat16",
-        ],
-        check=True,
+    resolved_adapter = _merge_and_push_adapter(
+        adapter_root=adapter_root,
+        merged_dir=merged_dir,
+        run_name=run_name,
+        hub_model_id=hub_model_id,
     )
-
-    if hub_model_id.strip():
-        from huggingface_hub import HfApi
-
-        api = HfApi(token=os.environ.get("HF_TOKEN"))
-        api.create_repo(repo_id=hub_model_id.strip(), repo_type="model", private=True, exist_ok=True)
-        api.upload_folder(
-            folder_path=merged_dir,
-            repo_id=hub_model_id.strip(),
-            repo_type="model",
-            commit_message=f"Upload merged {run_name} checkpoint (private)",
-        )
-
     volume.commit()
     return {
         "run_name": run_name,
-        "adapter_dir": adapter_dir,
-        "merged_dir": merged_dir,
+        "adapter_dir": resolved_adapter,
+        "merged_dir": str(merged_dir),
+        "hub_model_id": hub_model_id.strip(),
+    }
+
+
+@app.function(
+    image=image,
+    cpu=8.0,
+    memory=49152,
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def merge_sft(run_name: str = "sft-ministral3-8b-v1", hub_model_id: str = "") -> dict[str, str]:
+    """Merge an already-saved SFT PEFT adapter on the Volume into BF16 and upload privately."""
+    adapter_root = Path(f"/mnt/halo/checkpoints/{run_name}")
+    merged_dir = Path(f"/mnt/halo/merged/{run_name}")
+    resolved_adapter = _merge_and_push_adapter(
+        adapter_root=adapter_root,
+        merged_dir=merged_dir,
+        run_name=run_name,
+        hub_model_id=hub_model_id,
+    )
+    volume.commit()
+    return {
+        "run_name": run_name,
+        "adapter_dir": resolved_adapter,
+        "merged_dir": str(merged_dir),
         "hub_model_id": hub_model_id.strip(),
     }
 
 
 @app.local_entrypoint()
 def main(
-    dataset_repo: str,
+    dataset_repo: str = "",
     run_name: str = "sft-ministral3-8b-v1",
     hub_model_id: str = "",
     replay_ratio: float = 0.00035,
@@ -193,17 +255,23 @@ def main(
     lora_r: int = 32,
     lr: float = 1e-4,
     seed: int = 42,
+    merge_only: bool = False,
 ) -> None:
     import json
 
-    result = train_sft.remote(
-        dataset_repo=dataset_repo,
-        run_name=run_name,
-        hub_model_id=hub_model_id,
-        replay_ratio=replay_ratio,
-        epochs=epochs,
-        lora_r=lora_r,
-        lr=lr,
-        seed=seed,
-    )
+    if merge_only:
+        result = merge_sft.remote(run_name=run_name, hub_model_id=hub_model_id)
+    else:
+        if not dataset_repo.strip():
+            raise ValueError("--dataset-repo is required unless --merge-only is passed")
+        result = train_sft.remote(
+            dataset_repo=dataset_repo,
+            run_name=run_name,
+            hub_model_id=hub_model_id,
+            replay_ratio=replay_ratio,
+            epochs=epochs,
+            lora_r=lora_r,
+            lr=lr,
+            seed=seed,
+        )
     print(json.dumps(result, indent=2))

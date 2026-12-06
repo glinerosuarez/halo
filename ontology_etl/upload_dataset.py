@@ -64,6 +64,22 @@ def build_dataset_card(repo_id: str, manifest: dict | None = None) -> str:
     )
 
 
+def _normalize_sft_jsonl(src_path: Path, dst_path: Path) -> None:
+    """Write SFT JSONL with message keys ordered ('content', 'role') to match HuggingFaceH4/ultrachat_200k."""
+    lines_out: list[str] = []
+    for raw in src_path.read_text().splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        row = json.loads(line)
+        row["messages"] = [
+            {"content": str(msg["content"]), "role": str(msg["role"])}
+            for msg in row.get("messages", [])
+        ]
+        lines_out.append(json.dumps(row))
+    dst_path.write_text("\n".join(lines_out) + ("\n" if lines_out else ""))
+
+
 def stage_dataset_folder(corpus_dir: Path, staging_dir: Path, *, repo_id: str) -> list[str]:
     """Stage dataset splits, artifacts, and README.md into a clean temporary directory."""
     required = [
@@ -80,8 +96,8 @@ def stage_dataset_folder(corpus_dir: Path, staging_dir: Path, *, repo_id: str) -
     data_dir.mkdir(parents=True, exist_ok=True)
     artifacts_dir.mkdir(parents=True, exist_ok=True)
 
-    shutil.copy2(corpus_dir / "train_sft.jsonl", data_dir / "train-00000-of-00001.jsonl")
-    shutil.copy2(corpus_dir / "val_sft.jsonl", data_dir / "validation-00000-of-00001.jsonl")
+    _normalize_sft_jsonl(corpus_dir / "train_sft.jsonl", data_dir / "train-00000-of-00001.jsonl")
+    _normalize_sft_jsonl(corpus_dir / "val_sft.jsonl", data_dir / "validation-00000-of-00001.jsonl")
 
     for name in (
         "train_episodes.jsonl",

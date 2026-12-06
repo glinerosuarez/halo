@@ -26,8 +26,20 @@ BASE_MODEL_ID = "mistralai/Ministral-3-8B-Instruct-2512-BF16"
 app = modal.App("halo-ontology-eval")
 
 image = (
-    modal.Image.from_registry("public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0")
+    modal.Image.from_registry(
+        "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0",
+        setup_dockerfile_commands=['RUN ln -sf "$(command -v python3)" /usr/local/bin/python'],
+    )
     .entrypoint([])
+    .pip_install(
+        "grpclib",
+        "cbor2",
+        "synchronicity",
+        "toml",
+        "watchfiles",
+        "types-certifi",
+        "types-toml",
+    )
     .env(
         {
             "HF_HOME": "/mnt/halo/hf",
@@ -54,7 +66,7 @@ def _query_nvidia_smi() -> str:
 
 @app.function(
     image=image,
-    gpu="B200",
+    gpu="H100",
     volumes={"/mnt/halo": volume},
     secrets=[modal.Secret.from_name("huggingface-secret")],
     timeout=2 * 3600,
