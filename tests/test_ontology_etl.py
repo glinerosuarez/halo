@@ -702,3 +702,73 @@ def test_eval_vllm_aggregates_quality_and_latency(tmp_path, monkeypatch) -> None
     )
     assert "composite_reward" in table
     assert "p50_latency_s" in table
+
+
+def test_upload_dataset_staging_and_card(tmp_path) -> None:
+    """upload_dataset must stage train/validation data_files and build a valid HF dataset card."""
+    import ontology_etl.upload_dataset as uploader
+
+    corpus_dir = tmp_path / "corpus"
+    corpus_dir.mkdir()
+    (corpus_dir / "train_sft.jsonl").write_text('{"messages": []}\n')
+    (corpus_dir / "val_sft.jsonl").write_text('{"messages": []}\n')
+    (corpus_dir / "eval_unseen_episodes.jsonl").write_text('{"episode_id": "ep_0"}\n')
+    (corpus_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "model": "deepseek-ai/DeepSeek-V4-Pro-0813",
+                "splits": {
+                    "train": {
+                        "count": 400,
+                        "raw_acceptance_rate": 0.92,
+                        "approx_token_length": {"p50": 5379, "max": 6654},
+                    }
+                },
+            }
+        )
+    )
+
+    staging_dir = tmp_path / "staging"
+    files = uploader.stage_dataset_folder(
+        corpus_dir, staging_dir, repo_id="glinerosuarez/sovereign-ontology-etl-v1"
+    )
+    assert "README.md" in files
+    assert "data/train-00000-of-00001.jsonl" in files
+    assert "data/validation-00000-of-00001.jsonl" in files
+    assert "artifacts/eval_unseen_episodes.jsonl" in files
+    assert "artifacts/manifest.json" in files
+
+    card = (staging_dir / "README.md").read_text()
+    assert "split: train" in card
+    assert "split: validation" in card
+    assert "White Circle Halo Competition" in card
+    assert "deepseek-ai/DeepSeek-V4-Pro-0813" in card
+
+
+def test_modal_runners_import_and_sft_config_matches_halo_schema() -> None:
+    """Modal training/eval modules must import cleanly and emit valid Halo SFT YAML."""
+    import yaml
+
+    import ontology_etl.modal_eval as modal_eval
+    import ontology_etl.modal_train as modal_train
+
+    yaml_text = modal_train.build_sft_config_yaml(
+        dataset_repo="glinerosuarez/sovereign-ontology-etl-v1",
+        output_dir="/mnt/halo/checkpoints/test-run",
+    )
+    cfg = yaml.safe_load(yaml_text)
+    assert cfg["model_name_or_path"] == "mistralai/Ministral-3-8B-Instruct-2512-BF16"
+    assert cfg["use_liger_kernel"] is False
+    assert cfg["use_peft"] is True
+    assert cfg["lora_target_modules"] == modal_train.MINISTRAL3_LORA_REGEX
+    assert cfg["dataset"] == [
+        "glinerosuarez/sovereign-ontology-etl-v1",
+        "HuggingFaceH4/ultrachat_200k@train_sft",
+    ]
+    assert cfg["dataset_ratio"] == [1.0, 0.00035]
+    assert cfg["conversation_field"] == "messages"
+    assert cfg["assistant_message_template"] == "[/INST]"
+    assert cfg["max_length"] == 8192
+    assert cfg["packing"] is False
+    assert cfg["report_to"] == "none"
+    assert modal_eval.BASE_MODEL_ID == "mistralai/Ministral-3-8B-Instruct-2512-BF16"
