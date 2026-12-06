@@ -94,7 +94,8 @@ def build_nebius_render_prompt(
         "Do not invent earlier discussions, reasons for a change, resource constraints, vendor/client roles, "
         "ticket watchers, or follow-up tasks. Do not describe a client as a vendor. "
         "Do not turn a planned question into an answer or an open item into a completed action. "
-        "Do not infer an approver or decision-maker from the sender or recipients. For background artifacts, "
+        "Do not infer an approver or decision-maker from the sender or recipients. "
+        "Do not repeat ownership, budget, date, blocker, or decision facts from other artifacts inside an artifact unless they are explicitly listed in that artifact's evidence_quotes or prior_references. For background artifacts, "
         "preserve the supplied topic and information while varying its wording and format; do not add "
         "business claims. Keep the chronological story consistent."
     )

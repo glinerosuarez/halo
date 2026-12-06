@@ -170,7 +170,9 @@ def repair_missing_quotes(
     return repaired
 
 
-def generate_draft(blueprint: EpisodeBlueprint, *, model: str, key: str) -> dict:
+def generate_draft(
+    blueprint: EpisodeBlueprint, *, model: str, key: str, run_self_audit: bool = True
+) -> dict:
     """Generate an auditable freeform draft without admitting it to the training corpus."""
     expected = {spec["source_id"] for spec in blueprint.fact_render_instructions}
     for attempt in range(3):
@@ -200,29 +202,30 @@ def generate_draft(blueprint: EpisodeBlueprint, *, model: str, key: str) -> dict
         for spec in blueprint.fact_render_instructions
     }
     quote_issues = {source_id: quotes for source_id, quotes in quote_issues.items() if quotes}
-    findings = None
+    findings: dict[str, list[str]] | None = {} if not run_self_audit else None
     audit_error = None
-    for _ in range(3):
-        try:
-            audit_raw = request_completion(
-                build_nebius_audit_prompt(blueprint, bodies),
-                model=model,
-                key=key,
-                max_tokens=2048,
-                temperature=0.0,
-            )
-            findings = parse_audit_response(blueprint, audit_raw)
-            if any(
-                " ".join(claim.lower().split()) not in " ".join(bodies[source_id].lower().split())
-                for source_id, claims in findings.items()
-                for claim in claims
-            ):
-                raise ValueError("Audit cited text absent from generated bodies")
-            audit_error = None
-            break
-        except (ValueError, json.JSONDecodeError) as exc:
-            findings = None
-            audit_error = str(exc)
+    if run_self_audit:
+        for _ in range(3):
+            try:
+                audit_raw = request_completion(
+                    build_nebius_audit_prompt(blueprint, bodies),
+                    model=model,
+                    key=key,
+                    max_tokens=2048,
+                    temperature=0.0,
+                )
+                findings = parse_audit_response(blueprint, audit_raw)
+                if any(
+                    " ".join(claim.lower().split()) not in " ".join(bodies[source_id].lower().split())
+                    for source_id, claims in findings.items()
+                    for claim in claims
+                ):
+                    raise ValueError("Audit cited text absent from generated bodies")
+                audit_error = None
+                break
+            except (ValueError, json.JSONDecodeError) as exc:
+                findings = None
+                audit_error = str(exc)
     return {
         "episode_id": blueprint.episode_id,
         "split": blueprint.split,

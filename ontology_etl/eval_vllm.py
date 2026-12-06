@@ -1,0 +1,327 @@
+"""Standalone OpenAI-compatible evaluation and throughput benchmark runner for Ontology ETL.
+
+Works against local/HF/Modal vLLM (`VLLM_SERVER_URL`), Baseten endpoints, or Nebius baselines.
+
+Example:
+  python -m ontology_etl.eval_vllm \
+    --episodes data/v1_corpus/eval_unseen_episodes.jsonl \
+    --base-url http://localhost:8000/v1 \
+    --model mistralai/Ministral-3-8B-Instruct-2512-BF16 \
+    --seeds 42,43,44 \
+    --output-dir out/eval_base
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import statistics
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+from typing import Any
+
+from ontology_etl.prompts import build_extraction_messages
+from ontology_etl.schema import RenderedEpisode
+from ontology_etl.verifier import VerificationResult, verify_episode
+
+_QUALITY_FIELDS = (
+    "schema_valid",
+    "entity_precision",
+    "entity_recall",
+    "entity_f1",
+    "fact_precision",
+    "fact_recall",
+    "fact_f1",
+    "temporal_accuracy",
+    "provenance_grounding_rate",
+    "evidence_set_accuracy",
+    "acl_accuracy",
+    "critical_acl_leak_rate",
+    "hallucinated_fact_rate",
+    "composite_reward",
+)
+
+
+def load_episodes(path: Path, *, limit: int | None = None) -> list[RenderedEpisode]:
+    """Load RenderedEpisode records from JSONL."""
+    episodes: list[RenderedEpisode] = []
+    for line in path.read_text().splitlines():
+        raw = line.strip()
+        if not raw:
+            continue
+        payload = json.loads(raw)
+        if "episode" in payload and isinstance(payload["episode"], dict):
+            payload = payload["episode"]
+        episodes.append(RenderedEpisode.model_validate(payload))
+        if limit is not None and len(episodes) >= limit:
+            break
+    return episodes
+
+
+def _percentile(sorted_values: list[float], pct: float) -> float:
+    if not sorted_values:
+        return 0.0
+    idx = min(len(sorted_values) - 1, max(0, int(pct * (len(sorted_values) - 1))))
+    return sorted_values[idx]
+
+
+def call_chat_completion(
+    messages: list[dict[str, str]],
+    *,
+    base_url: str,
+    api_key: str,
+    model: str,
+    max_tokens: int,
+    temperature: float,
+    seed: int,
+    timeout: int = 180,
+) -> tuple[str, int, int, float]:
+    """Call OpenAI-compatible /chat/completions and return (content, prompt_tokens, completion_tokens, latency_s)."""
+    url = base_url.rstrip("/") + "/chat/completions"
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "seed": seed,
+    }
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    last_err: Exception | None = None
+    delay = 1.5
+    for attempt in range(3):
+        t0 = time.perf_counter()
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode(),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.load(resp)
+            latency_s = time.perf_counter() - t0
+            choice = data["choices"][0]
+            content = choice["message"].get("content") or ""
+            usage = data.get("usage") or {}
+            prompt_tokens = int(usage.get("prompt_tokens") or 0)
+            completion_tokens = int(usage.get("completion_tokens") or 0)
+            return content, prompt_tokens, completion_tokens, latency_s
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError) as exc:
+            last_err = exc
+            if isinstance(exc, urllib.error.HTTPError) and exc.code in {400, 401, 403, 404}:
+                raise
+            if attempt < 2:
+                time.sleep(delay)
+                delay *= 2.0
+    raise RuntimeError(f"Request failed after retries: {last_err}") from last_err
+
+
+def aggregate_seed_records(records: list[dict[str, Any]], *, wall_seconds: float) -> dict[str, Any]:
+    """Aggregate quality and inference latency/throughput metrics for one seed run."""
+    n = len(records)
+    quality_means: dict[str, float] = {}
+    for field in _QUALITY_FIELDS:
+        vals = [float(rec["verification"][field]) for rec in records]
+        quality_means[field] = sum(vals) / n if n else 0.0
+
+    latencies = sorted(float(rec["latency_s"]) for rec in records)
+    prompt_tokens = [int(rec["prompt_tokens"]) for rec in records]
+    completion_tokens = [int(rec["completion_tokens"]) for rec in records]
+    total_completion_tokens = sum(completion_tokens)
+    total_latency_s = sum(latencies)
+
+    return {
+        "episodes": n,
+        "quality": quality_means,
+        "performance": {
+            "wall_seconds": wall_seconds,
+            "p50_latency_s": _percentile(latencies, 0.50),
+            "p95_latency_s": _percentile(latencies, 0.95),
+            "mean_latency_s": (total_latency_s / n) if n else 0.0,
+            "episodes_per_min": (n * 60.0 / wall_seconds) if wall_seconds > 0 else 0.0,
+            "completion_tok_per_sec": (total_completion_tokens / wall_seconds) if wall_seconds > 0 else 0.0,
+            "avg_prompt_tokens": (sum(prompt_tokens) / n) if n else 0.0,
+            "avg_completion_tokens": (total_completion_tokens / n) if n else 0.0,
+        },
+    }
+
+
+def aggregate_across_seeds(seed_summaries: dict[int, dict[str, Any]]) -> dict[str, Any]:
+    """Compute across-seed mean and sample std for quality and performance metrics."""
+    summaries = list(seed_summaries.values())
+    quality_agg: dict[str, dict[str, float]] = {}
+    for field in _QUALITY_FIELDS:
+        vals = [s["quality"][field] for s in summaries]
+        quality_agg[field] = {
+            "mean": statistics.mean(vals) if vals else 0.0,
+            "std": statistics.stdev(vals) if len(vals) > 1 else 0.0,
+        }
+
+    perf_keys = (
+        "p50_latency_s",
+        "p95_latency_s",
+        "mean_latency_s",
+        "episodes_per_min",
+        "completion_tok_per_sec",
+        "avg_prompt_tokens",
+        "avg_completion_tokens",
+    )
+    perf_agg: dict[str, dict[str, float]] = {}
+    for key in perf_keys:
+        vals = [float(s["performance"][key]) for s in summaries]
+        perf_agg[key] = {
+            "mean": statistics.mean(vals) if vals else 0.0,
+            "std": statistics.stdev(vals) if len(vals) > 1 else 0.0,
+        }
+
+    return {"quality": quality_agg, "performance": perf_agg}
+
+
+def evaluate_seed(
+    episodes: list[RenderedEpisode],
+    *,
+    base_url: str,
+    api_key: str,
+    model: str,
+    seed: int,
+    workers: int,
+    max_tokens: int,
+    temperature: float,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Run one full evaluation pass across episodes for a given seed."""
+
+    def _run_one(idx: int, episode: RenderedEpisode) -> tuple[int, dict[str, Any]]:
+        messages = build_extraction_messages(episode.org_chart, episode.artifacts)
+        try:
+            raw_text, p_toks, c_toks, lat = call_chat_completion(
+                messages,
+                base_url=base_url,
+                api_key=api_key,
+                model=model,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                seed=seed,
+            )
+            verification: VerificationResult = verify_episode(raw_text, episode)
+            error = None
+        except Exception as exc:  # noqa: BLE001
+            raw_text = ""
+            p_toks = 0
+            c_toks = 0
+            lat = 0.0
+            verification = VerificationResult(schema_valid=False, parse_error=str(exc), composite_reward=-1.0)
+            error = str(exc)
+        return idx, {
+            "episode_id": episode.episode_id,
+            "seed": seed,
+            "latency_s": lat,
+            "prompt_tokens": p_toks,
+            "completion_tokens": c_toks,
+            "error": error,
+            "raw_output": raw_text,
+            "verification": verification.model_dump(),
+        }
+
+    t_start = time.perf_counter()
+    results_by_idx: dict[int, dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(_run_one, idx, ep) for idx, ep in enumerate(episodes)]
+        for fut in as_completed(futures):
+            idx, rec = fut.result()
+            results_by_idx[idx] = rec
+    wall_seconds = time.perf_counter() - t_start
+
+    ordered = [results_by_idx[i] for i in range(len(episodes))]
+    summary = aggregate_seed_records(ordered, wall_seconds=wall_seconds)
+    return ordered, summary
+
+
+def format_summary_table(summary: dict[str, Any]) -> str:
+    """Render a concise human-readable metric summary table."""
+    agg = summary["aggregate"]
+    lines = [
+        f"Model: {summary['model']} | Episodes: {summary['num_episodes']} | Seeds: {summary['seeds']}",
+        "Metric                        Mean      Std",
+        "---------------------------------------------",
+    ]
+    for field in (
+        "schema_valid",
+        "entity_f1",
+        "fact_f1",
+        "temporal_accuracy",
+        "provenance_grounding_rate",
+        "evidence_set_accuracy",
+        "acl_accuracy",
+        "critical_acl_leak_rate",
+        "composite_reward",
+    ):
+        stat = agg["quality"][field]
+        lines.append(f"{field:<28} {stat['mean']:>7.4f}  {stat['std']:>7.4f}")
+    lines.append("---------------------------------------------")
+    for key in ("p50_latency_s", "p95_latency_s", "episodes_per_min", "completion_tok_per_sec"):
+        stat = agg["performance"][key]
+        lines.append(f"{key:<28} {stat['mean']:>7.2f}  {stat['std']:>7.2f}")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--episodes", type=Path, required=True)
+    parser.add_argument("--base-url", default=os.environ.get("VLLM_SERVER_URL", ""))
+    parser.add_argument("--api-key-env", default="VLLM_API_KEY")
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--seeds", default="42,43,44")
+    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--max-tokens", type=int, default=4096)
+    parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
+
+    if not args.base_url:
+        raise ValueError("Provide --base-url or set VLLM_SERVER_URL")
+
+    api_key = os.environ.get(args.api_key_env, "").strip()
+    seeds = [int(item.strip()) for item in args.seeds.split(",") if item.strip()]
+    episodes = load_episodes(args.episodes, limit=args.limit)
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    seed_summaries: dict[int, dict[str, Any]] = {}
+    for seed in seeds:
+        records, seed_summary = evaluate_seed(
+            episodes,
+            base_url=args.base_url,
+            api_key=api_key,
+            model=args.model,
+            seed=seed,
+            workers=args.workers,
+            max_tokens=args.max_tokens,
+            temperature=args.temperature,
+        )
+        seed_summaries[seed] = seed_summary
+        (args.output_dir / f"predictions_seed_{seed}.jsonl").write_text(
+            "".join(json.dumps(rec) + "\n" for rec in records)
+        )
+
+    summary = {
+        "model": args.model,
+        "base_url": args.base_url,
+        "num_episodes": len(episodes),
+        "seeds": seeds,
+        "per_seed": {str(k): v for k, v in seed_summaries.items()},
+        "aggregate": aggregate_across_seeds(seed_summaries),
+    }
+    (args.output_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    sys.stdout.write(format_summary_table(summary) + "\n")
+
+
+if __name__ == "__main__":
+    main()

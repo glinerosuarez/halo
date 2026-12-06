@@ -579,3 +579,126 @@ def test_claim_scrubber_quarantines_invented_clause_in_gold_sentence(monkeypatch
     assert episode is None
     assert report["training_ready"] is False
     assert "overlaps labeled evidence" in report["reason"]
+
+
+def test_build_dataset_synthesis_cache_and_sft_export(tmp_path, monkeypatch) -> None:
+    """Dataset builder must verify target JSON == 1.0, resume from cache, and export SFT JSONL."""
+    import ontology_etl.build_dataset as builder
+    import ontology_etl.eval_vllm as evaluator
+
+    assert builder.parse_splits_arg("train:2,val:1,eval_unseen:1") == [
+        ("train", 2),
+        ("val", 1),
+        ("eval_unseen", 1),
+    ]
+
+    calls = 0
+
+    def fake_generate_draft(blueprint, *, model, key, run_self_audit=True):
+        nonlocal calls
+        calls += 1
+        assert run_self_audit is False
+        fixture = render_deterministic_fixture(blueprint)
+        bodies = {art.source_id: art.body for art in fixture.artifacts}
+        _meet_long_form_floor(blueprint, bodies)
+        return {
+            "episode_id": blueprint.episode_id,
+            "split": blueprint.split,
+            "model": model,
+            "blueprint": blueprint.model_dump(),
+            "bodies": bodies,
+            "quote_issues": {},
+            "length_issues": {},
+            "audit_findings": {},
+            "audit_error": None,
+        }
+
+    monkeypatch.setattr(builder, "generate_draft", fake_generate_draft)
+    out_dir = tmp_path / "corpus"
+    manifest = builder.build_corpus(
+        [("train", 2), ("eval_unseen", 1)],
+        output_dir=out_dir,
+        model="deepseek-ai/DeepSeek-V4-Pro-0813",
+        key="test-key",
+        workers=2,
+    )
+    assert calls == 3
+    assert manifest["splits"]["train"]["count"] == 2
+    assert manifest["splits"]["eval_unseen"]["count"] == 1
+    assert (out_dir / "train_sft.jsonl").exists()
+    assert (out_dir / "eval_unseen_episodes.jsonl").exists()
+    assert not (out_dir / "eval_unseen_sft.jsonl").exists()
+
+    sft_rows = [json.loads(line) for line in (out_dir / "train_sft.jsonl").read_text().splitlines()]
+    assert len(sft_rows) == 2
+    assert [m["role"] for m in sft_rows[0]["messages"]] == ["system", "user", "assistant"]
+
+    loaded_eval = evaluator.load_episodes(out_dir / "eval_unseen_episodes.jsonl")
+    assert len(loaded_eval) == 1
+    assert verify_episode(sft_rows[0]["messages"][2]["content"], evaluator.load_episodes(out_dir / "train_episodes.jsonl")[0]).composite_reward == pytest.approx(1.0)
+
+    # Resuming from cached episodes must not invoke generate_draft again.
+    builder.build_corpus(
+        [("train", 2), ("eval_unseen", 1)],
+        output_dir=out_dir,
+        model="deepseek-ai/DeepSeek-V4-Pro-0813",
+        key="test-key",
+        workers=2,
+    )
+    assert calls == 3
+
+
+def test_eval_vllm_aggregates_quality_and_latency(tmp_path, monkeypatch) -> None:
+    """eval_vllm must score mocked completions and aggregate multi-seed metrics cleanly."""
+    import ontology_etl.eval_vllm as evaluator
+
+    episodes = []
+    for i in range(2):
+        bp = generate_blueprint("eval_unseen", seed=500000 + i, episode_num=i)
+        episodes.append(render_deterministic_fixture(bp))
+
+    ep_file = tmp_path / "eval.jsonl"
+    ep_file.write_text("".join(ep.model_dump_json() + "\n" for ep in episodes))
+    loaded = evaluator.load_episodes(ep_file)
+    assert len(loaded) == 2
+
+    def fake_chat(messages, *, base_url, api_key, model, max_tokens, temperature, seed, timeout=180):
+        user_msg = messages[1]["content"]
+        for ep in loaded:
+            if ep.org_chart.company_name in user_msg:
+                return _perfect_json_for_episode(ep), 800, 300, 0.5
+        raise AssertionError("Unknown episode in prompt")
+
+    monkeypatch.setattr(evaluator, "call_chat_completion", fake_chat)
+
+    seed_summaries = {}
+    for seed in (42, 43):
+        records, summary = evaluator.evaluate_seed(
+            loaded,
+            base_url="http://localhost:8000/v1",
+            api_key="",
+            model="test-model",
+            seed=seed,
+            workers=2,
+            max_tokens=2048,
+            temperature=0.0,
+        )
+        assert len(records) == 2
+        assert summary["quality"]["composite_reward"] == pytest.approx(1.0)
+        assert summary["performance"]["p50_latency_s"] == pytest.approx(0.5)
+        seed_summaries[seed] = summary
+
+    agg = evaluator.aggregate_across_seeds(seed_summaries)
+    assert agg["quality"]["composite_reward"]["mean"] == pytest.approx(1.0)
+    assert agg["quality"]["composite_reward"]["std"] == pytest.approx(0.0)
+    assert agg["performance"]["avg_completion_tokens"]["mean"] == pytest.approx(300.0)
+    table = evaluator.format_summary_table(
+        {
+            "model": "test-model",
+            "num_episodes": 2,
+            "seeds": [42, 43],
+            "aggregate": agg,
+        }
+    )
+    assert "composite_reward" in table
+    assert "p50_latency_s" in table
