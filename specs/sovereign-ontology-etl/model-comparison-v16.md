@@ -16,3 +16,18 @@ Qwen's broad self-audit failed to return a complete source list on the growth-su
 Neither renderer produced a training-ready episode. The conservative scrubber could not remove all flagged material without touching sentences containing labeled evidence. Keep Qwen as the configured default for now; DeepSeek is the stronger candidate for the next larger pilot. A change of default should follow broader sampling and human review of both false positives and missed claims.
 
 Local ignored draft and review packets: `data/ontology_drafts_v16/eval_unseen/`, `data/model_comparison_v16/qwen/`, `data/model_comparison_v16/deepseek/`, and `data/model_comparison_v16/review/`.
+
+## Third candidate: GLM-5.4
+
+The same three blueprints and renderer prompt were also sent to Nebius `zai-org/GLM-5.4`. The same separate Qwen per-artifact reviewer assessed its drafts. Counts are reviewer-flagged spans, not verified ground-truth errors.
+
+| Episode | GLM quote issues | GLM reviewer flags | GLM total words |
+| --- | ---: | ---: | ---: |
+| Unseen 0, leadership transition | 0 | 2 | 1,017 |
+| Unseen 1, leadership transition | 1 | 5 | 1,412 |
+| Train 1, growth surge | 1 | 18 | 1,365 |
+| **Total** | **2** | **25** | |
+
+GLM produced substantial meeting notes and transcripts, with no length-target issues. Its two leadership-transition episodes drew fewer reviewer flags than either earlier candidate, but the growth-surge episode drew 18 flags, versus DeepSeek's 6. It also omitted one required quote in each of two episodes. Manual inspection found further unsupported details that the reviewer did not flag, including meeting duration and discussion content in a leadership-transition note. Its self-audit varied sharply from the independent reviewer: 0 versus 2 flags, 39 versus 5, and 44 versus 18. These counts cannot establish that GLM is more faithful than DeepSeek.
+
+Keep the default unchanged and quarantine all three GLM drafts. DeepSeek remains the stronger candidate for a larger grounded-data pilot because it preserved every required quote in this matched sample. GLM is worth revisiting after the reviewer and quote-preservation checks improve. Local ignored packets: `data/model_comparison_v16/glm/` and `data/model_comparison_v16/review/glm_*.json`.
