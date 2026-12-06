@@ -24,6 +24,7 @@ from ontology_etl import (  # noqa: E402
     render_deterministic_fixture,
     verify_episode,
 )
+from ontology_etl.adjudicate_corpus import prepare_packet, score_packet  # noqa: E402
 from ontology_etl.render_corpus import length_issues, parse_audit_response, validate_saved_draft  # noqa: E402
 
 
@@ -33,6 +34,12 @@ def _perfect_json_for_episode(episode) -> str:
         graph=episode.ground_truth,
     )
     return payload.model_dump_json()
+
+
+def _meet_long_form_floor(blueprint, bodies: dict[str, str]) -> None:
+    """Keep review tests focused on claim handling rather than fixture brevity."""
+    for source_id, issue in length_issues(blueprint, bodies).items():
+        bodies[source_id] += " What should we verify next?" * issue["target_words"]
 
 
 def test_zero_contamination_between_train_and_eval_unseen() -> None:
@@ -329,6 +336,42 @@ def test_prompt_builders_include_required_context() -> None:
     assert "unlabeled claims" in audit_msgs[0]["content"]
     assert bp.fact_render_instructions[0]["source_id"] in audit_msgs[1]["content"]
     assert bp.org_chart.profile.description in audit_msgs[1]["content"]
+    assert '"scene_beats"' in render_msgs[1]["content"]
+    assert '"prior_references"' in audit_msgs[1]["content"]
+
+
+def test_scene_beats_and_prior_references_are_grounded() -> None:
+    for seed in range(1000, 1020):
+        blueprint = generate_blueprint("train", seed=seed, episode_num=seed - 1000)
+        specs = {spec["source_id"]: spec for spec in blueprint.fact_render_instructions}
+        meeting = specs["art_04"]
+        assert len(meeting["scene_beats"]) >= 3
+        assert meeting["prior_references"]
+        for spec in blueprint.fact_render_instructions:
+            for ref in spec.get("prior_references", []):
+                prior = specs[ref["source_id"]]
+                assert prior["timestamp"] < spec["timestamp"]
+                assert ref["evidence_quote"] in [fact["evidence_quote"] for fact in prior["facts"]]
+        assert all(not spec.get("scene_beats") for spec in specs.values() if spec["is_distractor"])
+
+
+def test_adjudication_packet_samples_unflagged_and_scores_labels() -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    bodies["art_02"] += " The finance tracker was updated before the meeting."
+    findings = {source_id: [] for source_id in bodies}
+    findings["art_02"] = ["The finance tracker was updated before the meeting."]
+    draft = {"episode_id": blueprint.episode_id, "blueprint": blueprint.model_dump(), "bodies": bodies}
+    packet = prepare_packet(draft, findings)
+    assert any(row["reviewer_flagged"] for row in packet["rows"])
+    assert any(not row["reviewer_flagged"] for row in packet["rows"])
+    assert score_packet(packet)["flag_precision"] is None
+    for row in packet["rows"]:
+        row["human_label"] = "unsupported" if row["reviewer_flagged"] else "supported"
+    score = score_packet(packet)
+    assert score["flag_precision"] == 1.0
+    assert score["unflagged_sample_miss_rate"] == 0.0
 
 
 def test_saved_draft_requires_complete_review_packet() -> None:
@@ -417,10 +460,40 @@ def test_short_meeting_is_expanded_without_losing_quotes(monkeypatch) -> None:
         assert expanded["art_04"].count(fact["evidence_quote"]) == 1
 
 
+def test_missing_quote_repair_accepts_only_complete_replacement(monkeypatch) -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    quote = next(spec for spec in blueprint.fact_render_instructions if spec["source_id"] == "art_01")["facts"][0][
+        "evidence_quote"
+    ]
+    bodies["art_01"] = bodies["art_01"].replace(quote, "a paraphrased target")
+    incomplete = bodies["art_01"]
+    complete = incomplete.replace("a paraphrased target", quote)
+    responses = iter([{"art_01": incomplete}, {"art_01": complete}])
+    monkeypatch.setattr(renderer, "request_completion", lambda *args, **kwargs: json.dumps(next(responses)))
+    repaired = renderer.repair_missing_quotes(blueprint, bodies, model="test", key="test")
+    assert repaired["art_01"].count(quote) == 1
+    assert all(repaired[source_id] == body for source_id, body in bodies.items() if source_id != "art_01")
+
+
+def test_short_long_form_draft_is_quarantined_before_review(monkeypatch) -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    assert length_issues(blueprint, bodies)
+    draft = {"blueprint": blueprint.model_dump(), "bodies": bodies}
+    monkeypatch.setattr(reviewer, "review_bodies", lambda *args, **kwargs: pytest.fail("review should not run"))
+    episode, report = reviewer.review_draft(draft, model="test", key="test")
+    assert episode is None
+    assert report["reason"] == "long-form artifact below length target"
+
+
 def test_claim_scrubber_exports_only_after_clean_reviews(monkeypatch) -> None:
     blueprint = generate_blueprint("train", seed=1000, episode_num=0)
     fixture = render_deterministic_fixture(blueprint)
     bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    _meet_long_form_floor(blueprint, bodies)
     invented = " The board already approved a new contract."
     bodies["art_03"] += invented
     findings = {source_id: [] for source_id in bodies}
@@ -451,10 +524,31 @@ def test_claim_scrubber_exports_only_after_clean_reviews(monkeypatch) -> None:
     assert "Independently challenge" in prompts[2 * len(bodies)]
 
 
+def test_second_reviewer_can_quarantine_a_first_reviewer_clean_draft(monkeypatch) -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    _meet_long_form_floor(blueprint, bodies)
+    findings = {source_id: [] for source_id in bodies}
+    draft = {"blueprint": blueprint.model_dump(), "bodies": bodies, "audit_findings": findings, "audit_error": None}
+
+    def respond(blueprint, bodies, *, model, key, adversarial):
+        if model == "second":
+            return {**findings, "art_03": ["unsupported process claim"]}
+        return findings
+
+    monkeypatch.setattr(reviewer, "review_bodies", respond)
+    episode, report = reviewer.review_draft(draft, model="first", second_model="second", key="test", max_calls=2)
+    assert episode is None
+    assert report["decision"] == "quarantined"
+    assert report["second_review_findings"]["art_03"] == ["unsupported process claim"]
+
+
 def test_claim_scrubber_quarantines_claim_overlapping_gold_quote(monkeypatch) -> None:
     blueprint = generate_blueprint("train", seed=1000, episode_num=0)
     fixture = render_deterministic_fixture(blueprint)
     bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    _meet_long_form_floor(blueprint, bodies)
     quote = next(spec for spec in blueprint.fact_render_instructions if spec["source_id"] == "art_01")["facts"][0][
         "evidence_quote"
     ]
@@ -472,6 +566,7 @@ def test_claim_scrubber_quarantines_invented_clause_in_gold_sentence(monkeypatch
     blueprint = generate_blueprint("train", seed=1000, episode_num=0)
     fixture = render_deterministic_fixture(blueprint)
     bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    _meet_long_form_floor(blueprint, bodies)
     quote = next(spec for spec in blueprint.fact_render_instructions if spec["source_id"] == "art_02")["facts"][1][
         "evidence_quote"
     ]

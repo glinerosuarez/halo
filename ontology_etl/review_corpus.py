@@ -12,10 +12,11 @@ import sys
 from pathlib import Path
 
 from ontology_etl.prompts import build_nebius_audit_prompt
-from ontology_etl.render_corpus import load_nebius_key, request_completion
+from ontology_etl.render_corpus import length_issues, load_nebius_key, request_completion
 from ontology_etl.schema import EnterpriseArtifact, EpisodeBlueprint, RenderedEpisode
 
 DEFAULT_REVIEW_MODEL = "Qwen/Qwen3.8-27B"
+DEFAULT_SECOND_REVIEW_MODEL = "zai-org/GLM-5.4"
 
 
 def quote_issues(blueprint: EpisodeBlueprint, bodies: dict[str, str]) -> dict[str, list[str]]:
@@ -130,8 +131,10 @@ def review_bodies(
     return findings
 
 
-def review_draft(draft: dict, *, model: str, key: str, max_calls: int = 4) -> tuple[RenderedEpisode | None, dict]:
-    """Scrub exact cited claims, then require two consecutive clean LLM reviews."""
+def review_draft(
+    draft: dict, *, model: str, key: str, max_calls: int = 4, second_model: str | None = None
+) -> tuple[RenderedEpisode | None, dict]:
+    """Scrub exact cited claims, then require clean reviews before a candidate export."""
     blueprint = EpisodeBlueprint.model_validate(draft["blueprint"])
     expected = {spec["source_id"] for spec in blueprint.fact_render_instructions}
     bodies = draft["bodies"].copy()
@@ -145,6 +148,9 @@ def review_draft(draft: dict, *, model: str, key: str, max_calls: int = 4) -> tu
     }
     if set(bodies) != expected or quote_issues(blueprint, bodies):
         report["reason"] = "missing or repeated planned evidence"
+        return None, report
+    if length_issues(blueprint, bodies):
+        report["reason"] = "long-form artifact below length target"
         return None, report
     findings = draft.get("audit_findings")
     if draft.get("audit_error") or not isinstance(findings, dict) or set(findings) != expected:
@@ -170,6 +176,17 @@ def review_draft(draft: dict, *, model: str, key: str, max_calls: int = 4) -> tu
         report["reviews"].append(findings)
         clean_reviews = clean_reviews + 1 if not any(findings.values()) else 0
         if clean_reviews == 2:
+            if second_model:
+                try:
+                    second_findings = review_bodies(blueprint, bodies, model=second_model, key=key, adversarial=True)
+                except ValueError as exc:
+                    report["reason"] = f"second review failed: {exc}"
+                    return None, report
+                report["second_review_model"] = second_model
+                report["second_review_findings"] = second_findings
+                if any(second_findings.values()):
+                    report["reason"] = "second reviewer found unsupported-claim candidates"
+                    return None, report
             episode = assemble_clean_episode(blueprint, bodies)
             report["decision"] = "auto_clean_candidate"
             return episode, report
@@ -179,9 +196,10 @@ def review_draft(draft: dict, *, model: str, key: str, max_calls: int = 4) -> tu
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--draft-dir", type=Path, default=Path("data/ontology_drafts_v16_deepseek"))
-    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_clean_candidates_v16_deepseek"))
+    parser.add_argument("--draft-dir", type=Path, default=Path("data/ontology_drafts_v17_deepseek"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_clean_candidates_v17_deepseek"))
     parser.add_argument("--model", default=DEFAULT_REVIEW_MODEL)
+    parser.add_argument("--second-model", default=DEFAULT_SECOND_REVIEW_MODEL)
     args = parser.parse_args()
     key = load_nebius_key(Path(".env"))
     for path in sorted(args.draft_dir.glob("*/ep_*.draft.json")):
@@ -192,7 +210,7 @@ def main() -> None:
         report_path = output_dir / path.name.replace(".draft.json", ".review.json")
         if report_path.exists():
             raise ValueError(f"Review already exists; use a new output directory: {report_path}")
-        episode, report = review_draft(draft, model=args.model, key=key)
+        episode, report = review_draft(draft, model=args.model, key=key, second_model=args.second_model)
         report_path.write_text(json.dumps(report, indent=2) + "\n")
         if episode is not None:
             episode_path.write_text(episode.model_dump_json(indent=2) + "\n")

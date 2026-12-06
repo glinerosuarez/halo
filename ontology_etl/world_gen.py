@@ -1299,6 +1299,54 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
 
     # Sort chronologically by timestamp for clean presentation.
     artifact_specs.sort(key=lambda item: item["timestamp"])
+    # These are source-scoped narrative events, not additional ontology labels.
+    # Prior references name only planned evidence in earlier artifacts.
+    by_source = {spec["source_id"]: spec for spec in artifact_specs}
+    scene_beats = {
+        "art_01": [
+            f"Product asks Engineering which part of the {system} blocker needs attention.",
+        ],
+        "art_02": [
+            f"Finance asks for a careful response to {client}'s account question without promising a roadmap change.",
+        ],
+        "art_04": [
+            f"Product presents the revised {scenario.workstream} date and asks about sequencing implications.",
+            f"Engineering reports the existing {system} blocker and asks what work can proceed around it.",
+            "Operations asks how readiness verification should be ordered against the revised date.",
+            "The verification order remains an open question; the sync makes no further assignment.",
+        ],
+        "art_05": [
+            "Finance asks whether planned spending needs another look under the revised figure.",
+        ],
+        "art_07": [
+            f"Product asks the group to confirm the revised {scenario.workstream} date after the sync.",
+            f"Engineering restates the existing {system} blocker without claiming any change in its status.",
+            "Operations asks which readiness checks can proceed while the blocker remains.",
+            "The participants leave verification order open and make no new assignment on this call.",
+        ],
+    }
+    prior_reference_ids = {
+        "art_04": [("art_01", q1), ("art_01", q2)],
+        "art_05": [("art_02", q3)],
+        "art_06": [("art_01", q1)],
+        "art_07": [("art_04", q7), ("art_04", meeting_blocker_quote)],
+        "art_12": [("art_04", q7)],
+    }
+    for spec in artifact_specs:
+        if spec["is_distractor"]:
+            continue
+        source_id = spec["source_id"]
+        spec["scene_beats"] = scene_beats.get(source_id, [])
+        spec["prior_references"] = [
+            {"source_id": prior_id, "evidence_quote": quote}
+            for prior_id, quote in prior_reference_ids.get(source_id, [])
+        ]
+        for ref in spec["prior_references"]:
+            prior = by_source[ref["source_id"]]
+            if prior["timestamp"] >= spec["timestamp"] or ref["evidence_quote"] not in [
+                fact["evidence_quote"] for fact in prior["facts"]
+            ]:
+                raise ValueError(f"Invalid prior reference in {source_id}: {ref}")
     length_ranges = {
         "slack": (45, 115),
         "email": (95, 185),

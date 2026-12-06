@@ -84,13 +84,16 @@ def build_nebius_render_prompt(
         "threads, emails, meeting notes, call transcripts, and documents should read differently. "
         "The target_words for each artifact is approximate, and lengths should vary naturally. Meeting notes "
         "and call transcripts need substantive discussion or speaker turns; automated notices can be short. "
-        "Use known company-profile details, the supplied agenda context, clarifying questions, and summaries of "
-        "the planned facts to add depth. Do not pad with invented events, decisions, or commitments. "
+        "Use known company-profile details, supplied scene_beats, prior_references, clarifying questions, and "
+        "summaries of the planned facts to add depth. Scene beats are planned background events, not ontology "
+        "labels. A prior reference records an earlier planned fact, not a new change. "
+        "Do not pad with invented events, decisions, or commitments. "
         "For each factual artifact, include every evidence_quote verbatim exactly once. You may add natural "
         "greetings, questions, reactions, and connective prose, but add NO new assertion about ownership, "
         "approvals, scope, status, dates, money, policy, decisions, commitments, or mandatory actions. "
         "Do not invent earlier discussions, reasons for a change, resource constraints, vendor/client roles, "
         "ticket watchers, or follow-up tasks. Do not describe a client as a vendor. "
+        "Do not turn a planned question into an answer or an open item into a completed action. "
         "Do not infer an approver or decision-maker from the sender or recipients. For background artifacts, "
         "preserve the supplied topic and information while varying its wording and format; do not add "
         "business claims. Keep the chronological story consistent."
@@ -128,6 +131,8 @@ def build_nebius_render_prompt(
                 "evidence_quotes": [fact["evidence_quote"] for fact in spec["facts"]],
                 "background_text": spec.get("distractor_text", ""),
                 "allowed_context": spec.get("allowed_context", ""),
+                "scene_beats": spec.get("scene_beats", []),
+                "prior_references": spec.get("prior_references", []),
             }
             for spec in blueprint.fact_render_instructions
             if source_ids is None or spec["source_id"] in source_ids
@@ -162,11 +167,16 @@ def build_nebius_audit_prompt(
         + "Every listed string must be copied from that "
         "source's generated body, not from the planned background text or your own paraphrase. "
         "List every material company claim in the generated body that is not entailed by that artifact's planned "
-        "evidence_quotes, background_text, allowed_context, or company_profile. Material claims include actors, approvals, status, dates, money, "
+        "evidence_quotes, scene_beats, prior_references, background_text, allowed_context, or company_profile. "
+        "A faithful paraphrase of a planned quote is supported. A prior reference supports its earlier fact only, "
+        "not a status change or another action. A planned question does not establish an answer. "
+        "Material claims include actors, approvals, status, dates, money, "
         "policy, decisions, commitments, access rights, and mandatory actions. A sender, recipient, subject, or company "
         "name is context, not proof of an action. For example, 'on track', 'Julian approved', and "
         "'Update Jira tickets' are unsupported unless explicitly planned. Also flag invented previous "
         "discussions, resource explanations, watcher status, and calling a CLIENT a vendor. "
+        "Use only explicitly cited earlier planned references as chronological support; unplanned claims in "
+        "earlier generated bodies are not ground truth. "
         "Headers, dates, sender names, and participant names copied from supplied artifact metadata are "
         "permitted. Do not flag greetings, thanks, invitations to talk, generic requests for feedback, "
         "section labels, or neutral connective wording. A phrase like 'current status' or 'circle back' "
@@ -181,6 +191,7 @@ def build_nebius_audit_prompt(
             "A planned quote supports only its own claim, not neighboring inferences. Copy the smallest exact "
             "offending span from the body for each finding. Do not flag polite speech or metadata headers."
         )
+    source_specs = {spec["source_id"]: spec for spec in blueprint.fact_render_instructions}
     audit_spec = [
         {
             "source_id": spec["source_id"],
@@ -200,6 +211,11 @@ def build_nebius_audit_prompt(
             ],
             "background_text": spec.get("distractor_text", ""),
             "allowed_context": spec.get("allowed_context", ""),
+            "scene_beats": spec.get("scene_beats", []),
+            "prior_references": [
+                {**ref, "timestamp": source_specs[ref["source_id"]]["timestamp"]}
+                for ref in spec.get("prior_references", [])
+            ],
             "body": bodies[spec["source_id"]],
         }
         for spec in blueprint.fact_render_instructions

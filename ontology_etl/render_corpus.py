@@ -18,7 +18,7 @@ from ontology_etl.world_gen import generate_blueprint
 
 API_URL = "https://api.tokenfactory.nebius.com/v1/chat/completions"
 DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4-Pro-0813"
-RENDER_VERSION = 16
+RENDER_VERSION = 17
 
 
 def load_nebius_key(env_file: Path) -> str:
@@ -128,6 +128,48 @@ def expand_short_bodies(
     return expanded
 
 
+def repair_missing_quotes(
+    blueprint: EpisodeBlueprint, bodies: dict[str, str], *, model: str, key: str
+) -> dict[str, str]:
+    """Rerender only artifacts missing exact evidence, accepting complete replacements."""
+    repaired = bodies.copy()
+    for spec in blueprint.fact_render_instructions:
+        source_id = spec["source_id"]
+        quotes = [fact["evidence_quote"] for fact in spec["facts"]]
+        if all(repaired[source_id].count(quote) == 1 for quote in quotes):
+            continue
+        for _ in range(2):
+            messages = build_nebius_render_prompt(blueprint, source_ids={source_id})
+            messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        f"The previous {source_id} body paraphrased or repeated required evidence. Rewrite only "
+                        f"{source_id} as a complete natural body. Include each exact evidence quote once: "
+                        f"{json.dumps(quotes)}. Previous body for style and context: "
+                        f"{json.dumps(repaired[source_id])}. Return only the JSON object."
+                    ),
+                }
+            )
+            try:
+                parsed = json.loads(
+                    request_completion(messages, model=model, key=key, max_tokens=3072, temperature=0.5)
+                )
+            except (ValueError, json.JSONDecodeError):
+                continue
+            if not isinstance(parsed, dict) or set(parsed) != {source_id}:
+                continue
+            candidate = parsed[source_id]
+            if not isinstance(candidate, str) or not candidate.strip():
+                continue
+            if all(candidate.count(quote) == 1 for quote in quotes) and source_id not in length_issues(
+                blueprint, {**repaired, source_id: candidate}
+            ):
+                repaired[source_id] = candidate
+                break
+    return repaired
+
+
 def generate_draft(blueprint: EpisodeBlueprint, *, model: str, key: str) -> dict:
     """Generate an auditable freeform draft without admitting it to the training corpus."""
     expected = {spec["source_id"] for spec in blueprint.fact_render_instructions}
@@ -148,6 +190,7 @@ def generate_draft(blueprint: EpisodeBlueprint, *, model: str, key: str) -> dict
             if attempt == 2:
                 raise
     bodies = expand_short_bodies(blueprint, bodies, model=model, key=key)
+    bodies = repair_missing_quotes(blueprint, bodies, model=model, key=key)
     quote_issues = {
         spec["source_id"]: [
             fact["evidence_quote"]
@@ -246,7 +289,7 @@ def main() -> None:
     parser.add_argument("--split", choices=("train", "val", "eval_unseen"), required=True)
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--seed-base", type=int, help="First seed; defaults to a split-specific range")
-    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_drafts_v16_deepseek"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_drafts_v17_deepseek"))
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument(
         "--dry-run", action="store_true", help="Generate a blueprint and print request size without API calls"
@@ -281,7 +324,7 @@ def main() -> None:
         "model": args.model,
         "seed_base": seed_base,
         "api_url": API_URL,
-        "prompt_version": 20,
+        "prompt_version": 22,
         "render_version": RENDER_VERSION,
     }
     if metadata_path.exists():
