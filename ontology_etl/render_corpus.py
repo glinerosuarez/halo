@@ -17,7 +17,7 @@ from ontology_etl.schema import EpisodeBlueprint, SplitName
 from ontology_etl.world_gen import generate_blueprint
 
 API_URL = "https://api.tokenfactory.nebius.com/v1/chat/completions"
-DEFAULT_MODEL = "Qwen/Qwen3.8-27B"
+DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4-Pro-0813"
 RENDER_VERSION = 16
 
 
@@ -246,7 +246,7 @@ def main() -> None:
     parser.add_argument("--split", choices=("train", "val", "eval_unseen"), required=True)
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--seed-base", type=int, help="First seed; defaults to a split-specific range")
-    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_drafts_v16"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_drafts_v16_deepseek"))
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument(
         "--dry-run", action="store_true", help="Generate a blueprint and print request size without API calls"

@@ -12,8 +12,10 @@ import sys
 from pathlib import Path
 
 from ontology_etl.prompts import build_nebius_audit_prompt
-from ontology_etl.render_corpus import DEFAULT_MODEL, load_nebius_key, request_completion
+from ontology_etl.render_corpus import load_nebius_key, request_completion
 from ontology_etl.schema import EnterpriseArtifact, EpisodeBlueprint, RenderedEpisode
+
+DEFAULT_REVIEW_MODEL = "Qwen/Qwen3.8-27B"
 
 
 def quote_issues(blueprint: EpisodeBlueprint, bodies: dict[str, str]) -> dict[str, list[str]]:
@@ -177,9 +179,9 @@ def review_draft(draft: dict, *, model: str, key: str, max_calls: int = 4) -> tu
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--draft-dir", type=Path, default=Path("data/ontology_drafts_v16"))
-    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_clean_candidates_v16"))
-    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--draft-dir", type=Path, default=Path("data/ontology_drafts_v16_deepseek"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_clean_candidates_v16_deepseek"))
+    parser.add_argument("--model", default=DEFAULT_REVIEW_MODEL)
     args = parser.parse_args()
     key = load_nebius_key(Path(".env"))
     for path in sorted(args.draft_dir.glob("*/ep_*.draft.json")):
