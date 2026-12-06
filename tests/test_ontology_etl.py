@@ -24,7 +24,7 @@ from ontology_etl import (  # noqa: E402
     render_deterministic_fixture,
     verify_episode,
 )
-from ontology_etl.render_corpus import parse_audit_response, validate_saved_draft  # noqa: E402
+from ontology_etl.render_corpus import length_issues, parse_audit_response, validate_saved_draft  # noqa: E402
 
 
 def _perfect_json_for_episode(episode) -> str:
@@ -110,9 +110,22 @@ def test_hallucinated_provenance_penalty() -> None:
 
 
 def test_repeated_evidence_is_one_fact_and_missing_support_loses_credit() -> None:
-    blueprint = generate_blueprint("train", seed=1002, episode_num=0)
+    blueprint = None
+    for seed in range(1000, 1100):
+        candidate = generate_blueprint("train", seed=seed, episode_num=0)
+        target = next(
+            fact
+            for fact in candidate.ground_truth.facts
+            if fact.source_id == "art_04" and fact.relation == "TARGET_DATE"
+        )
+        if len(target.supporting_evidence) == 2:
+            blueprint = candidate
+            break
+    assert blueprint is not None
     episode = render_deterministic_fixture(blueprint)
-    repeated = next(fact for fact in episode.ground_truth.facts if fact.supporting_evidence)
+    repeated = next(
+        fact for fact in episode.ground_truth.facts if fact.source_id == "art_04" and fact.relation == "TARGET_DATE"
+    )
     assert repeated.source_id == "art_04"
     assert len(repeated.supporting_evidence) == 2
     for ref in repeated.supporting_evidence:
@@ -211,9 +224,29 @@ def test_scenarios_vary_graph_and_artifact_shape_without_losing_evidence() -> No
     assert scenarios.isdisjoint(eval_scenarios)
     assert len(artifact_counts) >= 3
     assert len(fact_counts) >= 2
-    assert support_counts == {0, 1, 2, 3}
+    assert min(support_counts) == 1
+    assert max(support_counts) >= 5
+    assert len(support_counts) >= 4
+    profiles = [blueprint.org_chart.profile for blueprint in blueprints]
+    assert {profile.ownership for profile in profiles} == {"private", "public"}
+    assert any(profile.fortune_500 for profile in profiles)
+    assert any(profile.employee_count < 400 for profile in profiles)
+    assert any(profile.employee_count > 14000 for profile in profiles)
+    assert all(not profile.fortune_500 or profile.ownership == "public" for profile in profiles)
+    assert all(profile.products and profile.customer_count > 0 for profile in profiles)
+    assert all(
+        blueprint.org_chart.profile.employee_count >= len(blueprint.org_chart.employees) for blueprint in blueprints
+    )
     for blueprint in blueprints:
         episode = render_deterministic_fixture(blueprint)
+        meeting = next(spec for spec in blueprint.fact_render_instructions if spec["source_id"] == "art_04")
+        assert meeting["target_words"] >= 170
+        assert len(meeting["facts"]) == 4
+        assert meeting["allowed_context"]
+        if any(spec["source_id"] == "art_07" for spec in blueprint.fact_render_instructions):
+            call = next(spec for spec in blueprint.fact_render_instructions if spec["source_id"] == "art_07")
+            assert len(call["facts"]) == 4
+            assert call["allowed_context"]
         assert len({artifact.source_id for artifact in episode.artifacts}) == len(episode.artifacts)
         assert verify_episode(_perfect_json_for_episode(episode), episode).composite_reward == pytest.approx(1.0)
 
@@ -282,23 +315,27 @@ def test_prompt_builders_include_required_context() -> None:
     assert ext_msgs[0]["role"] == "system"
     assert ext_msgs[1]["role"] == "user"
     assert episode.org_chart.company_name in ext_msgs[1]["content"]
+    assert episode.org_chart.profile.description in ext_msgs[1]["content"]
     assert "hr_restricted" in ext_msgs[1]["content"]
 
     render_msgs = build_nebius_render_prompt(bp)
     assert len(render_msgs) == 2
     assert bp.org_chart.company_name in render_msgs[1]["content"]
+    assert bp.org_chart.profile.description in render_msgs[1]["content"]
+    assert '"target_words"' in render_msgs[1]["content"]
     assert "evidence_quotes" in render_msgs[1]["content"]
     assert "complete body string" in render_msgs[0]["content"]
     audit_msgs = build_nebius_audit_prompt(bp, {art.source_id: art.body for art in episode.artifacts})
     assert "unlabeled claims" in audit_msgs[0]["content"]
     assert bp.fact_render_instructions[0]["source_id"] in audit_msgs[1]["content"]
+    assert bp.org_chart.profile.description in audit_msgs[1]["content"]
 
 
 def test_saved_draft_requires_complete_review_packet() -> None:
     blueprint = generate_blueprint("train", seed=1000, episode_num=0)
     fixture = render_deterministic_fixture(blueprint)
     bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
-    meeting = next(spec for spec in blueprint.fact_render_instructions if spec["medium"] == "meeting_note")
+    meeting = next(spec for spec in blueprint.fact_render_instructions if spec["source_id"] == "art_04")
     bodies[meeting["source_id"]] = (
         "Meeting recap\n\n"
         + "\n".join(f"- {fact['evidence_quote']}" for fact in meeting["facts"])
@@ -312,6 +349,7 @@ def test_saved_draft_requires_complete_review_packet() -> None:
         "blueprint": blueprint.model_dump(),
         "bodies": bodies,
         "quote_issues": {},
+        "length_issues": length_issues(blueprint, bodies),
         "audit_findings": {source_id: [] for source_id in bodies},
         "audit_error": None,
     }
@@ -351,12 +389,32 @@ def test_draft_preserves_variety_and_reports_claims(monkeypatch) -> None:
     audit["art_03"] = ["The board review is on track."]
     responses = iter([json.dumps(bodies), json.dumps(audit)])
     monkeypatch.setattr(renderer, "request_completion", lambda *args, **kwargs: next(responses))
+    monkeypatch.setattr(renderer, "expand_short_bodies", lambda blueprint, bodies, **kwargs: bodies)
 
     draft = renderer.generate_draft(blueprint, model="test", key="test")
     assert draft["review_status"] == "pending_manual_review"
     assert draft["quote_issues"] == {}
     assert draft["audit_findings"]["art_03"] == ["The board review is on track."]
     assert draft["bodies"]["art_03"].endswith("The board review is on track.")
+
+
+def test_short_meeting_is_expanded_without_losing_quotes(monkeypatch) -> None:
+    blueprint = generate_blueprint("train", seed=1000, episode_num=0)
+    fixture = render_deterministic_fixture(blueprint)
+    bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
+    assert "art_04" in length_issues(blueprint, bodies)
+
+    def respond(messages, **kwargs):
+        source_id = json.loads(messages[1]["content"].split("```json\n", 1)[1].split("\n```", 1)[0])["artifacts"][0][
+            "source_id"
+        ]
+        return json.dumps({source_id: bodies[source_id] + " What should we verify next?" * 50})
+
+    monkeypatch.setattr(renderer, "request_completion", respond)
+    expanded = renderer.expand_short_bodies(blueprint, bodies, model="test", key="test")
+    assert "art_04" not in length_issues(blueprint, expanded)
+    for fact in next(spec for spec in blueprint.fact_render_instructions if spec["source_id"] == "art_04")["facts"]:
+        assert expanded["art_04"].count(fact["evidence_quote"]) == 1
 
 
 def test_claim_scrubber_exports_only_after_clean_reviews(monkeypatch) -> None:
@@ -369,9 +427,15 @@ def test_claim_scrubber_exports_only_after_clean_reviews(monkeypatch) -> None:
     findings["art_03"] = [invented.strip()]
     draft = {"blueprint": blueprint.model_dump(), "bodies": bodies, "audit_findings": findings, "audit_error": None}
     prompts = []
+    flagged_once = False
 
     def respond(messages, **kwargs):
+        nonlocal flagged_once
         prompts.append(messages[0]["content"])
+        source_id = json.loads(messages[1]["content"])["artifacts"][0]["source_id"]
+        if source_id == "art_03" and not flagged_once:
+            flagged_once = True
+            return json.dumps({"unsupported_claims": [invented.strip()]})
         return json.dumps({"unsupported_claims": []})
 
     monkeypatch.setattr(reviewer, "request_completion", respond)
@@ -383,11 +447,11 @@ def test_claim_scrubber_exports_only_after_clean_reviews(monkeypatch) -> None:
     assert invented.strip() not in next(
         artifact.body for artifact in episode.artifacts if artifact.source_id == "art_03"
     )
-    assert len(prompts) == 2 * len(bodies)
-    assert "Independently challenge" in prompts[len(bodies)]
+    assert len(prompts) == 3 * len(bodies)
+    assert "Independently challenge" in prompts[2 * len(bodies)]
 
 
-def test_claim_scrubber_quarantines_claim_overlapping_gold_quote() -> None:
+def test_claim_scrubber_quarantines_claim_overlapping_gold_quote(monkeypatch) -> None:
     blueprint = generate_blueprint("train", seed=1000, episode_num=0)
     fixture = render_deterministic_fixture(blueprint)
     bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
@@ -397,13 +461,14 @@ def test_claim_scrubber_quarantines_claim_overlapping_gold_quote() -> None:
     findings = {source_id: [] for source_id in bodies}
     findings["art_01"] = [quote]
     draft = {"blueprint": blueprint.model_dump(), "bodies": bodies, "audit_findings": findings, "audit_error": None}
+    monkeypatch.setattr(reviewer, "review_bodies", lambda *args, **kwargs: findings)
     episode, report = reviewer.review_draft(draft, model="test", key="test")
     assert episode is None
     assert report["decision"] == "quarantined"
     assert "overlaps labeled evidence" in report["reason"]
 
 
-def test_claim_scrubber_quarantines_invented_clause_in_gold_sentence() -> None:
+def test_claim_scrubber_quarantines_invented_clause_in_gold_sentence(monkeypatch) -> None:
     blueprint = generate_blueprint("train", seed=1000, episode_num=0)
     fixture = render_deterministic_fixture(blueprint)
     bodies = {artifact.source_id: artifact.body for artifact in fixture.artifacts}
@@ -414,6 +479,7 @@ def test_claim_scrubber_quarantines_invented_clause_in_gold_sentence() -> None:
     findings = {source_id: [] for source_id in bodies}
     findings["art_02"] = ["our largest"]
     draft = {"blueprint": blueprint.model_dump(), "bodies": bodies, "audit_findings": findings, "audit_error": None}
+    monkeypatch.setattr(reviewer, "review_bodies", lambda *args, **kwargs: findings)
     episode, report = reviewer.review_draft(draft, model="test", key="test")
     assert episode is None
     assert report["training_ready"] is False

@@ -52,12 +52,47 @@ class ACLRule(BaseModel):
     description: str
 
 
+class CompanyProduct(BaseModel):
+    """Product or service sold by the fictional company."""
+
+    name: str
+    description: str
+
+
+class CompanyProfile(BaseModel):
+    """Business context supplied to the renderer and extractor."""
+
+    description: str
+    headquarters: str
+    founded_year: int
+    employee_count: int
+    customer_count: int
+    customer_unit: str
+    ownership: Literal["private", "public"]
+    fortune_500: bool
+    primary_buyers: str
+    products: list[CompanyProduct]
+    operating_context: str
+    directory_scope: str = "Selected employees relevant to this episode; not the full workforce."
+
+    @model_validator(mode="after")
+    def validate_scale(self) -> Self:
+        if self.employee_count < 1 or self.customer_count < 1:
+            raise ValueError("Company counts must be positive")
+        if self.fortune_500 and self.ownership != "public":
+            raise ValueError("A Fortune 500 company must be public in this synthetic world")
+        if not self.products:
+            raise ValueError("Company profile needs at least one product")
+        return self
+
+
 class CompanyOrgChart(BaseModel):
     """Company metadata, employee directory, and governance ACL rules."""
 
     company_id: str
     company_name: str
     industry: str
+    profile: CompanyProfile
     employees: list[Employee]
     acl_rules: list[ACLRule]
 

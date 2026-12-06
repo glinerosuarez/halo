@@ -18,7 +18,7 @@ from ontology_etl.world_gen import generate_blueprint
 
 API_URL = "https://api.tokenfactory.nebius.com/v1/chat/completions"
 DEFAULT_MODEL = "Qwen/Qwen3.8-27B"
-RENDER_VERSION = 12
+RENDER_VERSION = 16
 
 
 def load_nebius_key(env_file: Path) -> str:
@@ -81,6 +81,53 @@ def parse_audit_response(
     return findings
 
 
+def length_issues(blueprint: EpisodeBlueprint, bodies: dict[str, str]) -> dict[str, dict[str, int]]:
+    """Report human-authored long-form artifacts far below their loose length target."""
+    return {
+        spec["source_id"]: {
+            "target_words": spec["target_words"],
+            "actual_words": len(bodies[spec["source_id"]].split()),
+        }
+        for spec in blueprint.fact_render_instructions
+        if spec["medium"] in {"meeting_note", "call_transcript", "document"}
+        and not spec["is_distractor"]
+        and not spec["sender_id"].startswith("system:")
+        and len(bodies[spec["source_id"]].split()) < 0.7 * spec["target_words"]
+    }
+
+
+def expand_short_bodies(
+    blueprint: EpisodeBlueprint, bodies: dict[str, str], *, model: str, key: str
+) -> dict[str, str]:
+    """Ask Nebius to expand only short long-form artifacts, preserving their exact evidence."""
+    expanded = bodies.copy()
+    for source_id in length_issues(blueprint, expanded):
+        spec = next(item for item in blueprint.fact_render_instructions if item["source_id"] == source_id)
+        for _ in range(2):
+            try:
+                raw = request_completion(
+                    build_nebius_render_prompt(blueprint, source_ids={source_id}),
+                    model=model,
+                    key=key,
+                    max_tokens=3072,
+                    temperature=0.8,
+                )
+                parsed = json.loads(raw)
+                if not isinstance(parsed, dict) or set(parsed) != {source_id}:
+                    continue
+                candidate = parsed[source_id]
+                if not isinstance(candidate, str) or len(candidate.split()) <= len(expanded[source_id].split()):
+                    continue
+                if any(candidate.count(fact["evidence_quote"]) != 1 for fact in spec["facts"]):
+                    continue
+                expanded[source_id] = candidate
+                if source_id not in length_issues(blueprint, expanded):
+                    break
+            except (ValueError, json.JSONDecodeError):
+                continue
+    return expanded
+
+
 def generate_draft(blueprint: EpisodeBlueprint, *, model: str, key: str) -> dict:
     """Generate an auditable freeform draft without admitting it to the training corpus."""
     expected = {spec["source_id"] for spec in blueprint.fact_render_instructions}
@@ -100,6 +147,7 @@ def generate_draft(blueprint: EpisodeBlueprint, *, model: str, key: str) -> dict
         except (json.JSONDecodeError, ValueError):
             if attempt == 2:
                 raise
+    bodies = expand_short_bodies(blueprint, bodies, model=model, key=key)
     quote_issues = {
         spec["source_id"]: [
             fact["evidence_quote"]
@@ -140,6 +188,7 @@ def generate_draft(blueprint: EpisodeBlueprint, *, model: str, key: str) -> dict
         "blueprint": blueprint.model_dump(),
         "bodies": bodies,
         "quote_issues": quote_issues,
+        "length_issues": length_issues(blueprint, bodies),
         "audit_findings": findings,
         "audit_error": audit_error,
     }
@@ -175,6 +224,8 @@ def validate_saved_draft(blueprint: EpisodeBlueprint, draft: dict, *, model: str
     quote_issues = {source_id: quotes for source_id, quotes in quote_issues.items() if quotes}
     if draft.get("quote_issues") != quote_issues:
         raise ValueError(f"Saved draft has stale quote review: {blueprint.episode_id}")
+    if draft.get("length_issues") != length_issues(blueprint, bodies):
+        raise ValueError(f"Saved draft has stale length review: {blueprint.episode_id}")
     if draft.get("audit_error") is not None or not isinstance(draft.get("audit_findings"), dict):
         raise ValueError(f"Saved draft has incomplete claim audit: {blueprint.episode_id}")
     findings = draft["audit_findings"]
@@ -195,7 +246,7 @@ def main() -> None:
     parser.add_argument("--split", choices=("train", "val", "eval_unseen"), required=True)
     parser.add_argument("--count", type=int, required=True)
     parser.add_argument("--seed-base", type=int, help="First seed; defaults to a split-specific range")
-    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_drafts_v12"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_drafts_v16"))
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument(
         "--dry-run", action="store_true", help="Generate a blueprint and print request size without API calls"
@@ -230,7 +281,7 @@ def main() -> None:
         "model": args.model,
         "seed_base": seed_base,
         "api_url": API_URL,
-        "prompt_version": 16,
+        "prompt_version": 20,
         "render_version": RENDER_VERSION,
     }
     if metadata_path.exists():

@@ -10,7 +10,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
 - Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
 - Best-use tracks: nebius
-- Nebius use: Qwen/Qwen3.8-27B writes freeform artifact drafts and reviews unsupported claims; screened outputs remain candidates until dataset QA.
+- Nebius use: Qwen/Qwen3.8-27B writes company-profile-grounded artifact drafts of varied length and reviews unsupported claims; screened outputs remain candidates until dataset QA.
 - Team lead: @glinerosuarez
 - Branch of the public fork that holds the final code: <!-- for example work -->
 

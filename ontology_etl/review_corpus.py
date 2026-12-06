@@ -148,9 +148,11 @@ def review_draft(draft: dict, *, model: str, key: str, max_calls: int = 4) -> tu
     if draft.get("audit_error") or not isinstance(findings, dict) or set(findings) != expected:
         report["reason"] = "draft audit incomplete"
         return None, report
+    report["draft_audit_findings"] = findings
     clean_reviews = 0
+    findings = None
     for _ in range(max_calls):
-        if any(findings.values()):
+        if findings is not None and any(findings.values()):
             try:
                 bodies, removals = remove_claim_spans(blueprint, bodies, findings)
                 report["removals"].extend(removals)
@@ -175,8 +177,8 @@ def review_draft(draft: dict, *, model: str, key: str, max_calls: int = 4) -> tu
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--draft-dir", type=Path, default=Path("data/ontology_drafts_v12"))
-    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_clean_candidates_v12"))
+    parser.add_argument("--draft-dir", type=Path, default=Path("data/ontology_drafts_v16"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/ontology_clean_candidates_v16"))
     parser.add_argument("--model", default=DEFAULT_MODEL)
     args = parser.parse_args()
     key = load_nebius_key(Path(".env"))

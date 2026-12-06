@@ -10,6 +10,8 @@ from ontology_etl.schema import (
     ACLRule,
     ArtifactMedium,
     CompanyOrgChart,
+    CompanyProduct,
+    CompanyProfile,
     Employee,
     EnterpriseArtifact,
     EntityType,
@@ -112,6 +114,72 @@ _EVAL_SCENARIOS: tuple[_Scenario, ...] = (
         "increase",
     ),
 )
+
+_OFFERINGS: dict[str, tuple[str, str, tuple[tuple[str, str], ...]]] = {
+    "SaaS": (
+        "operations teams",
+        "customer organizations",
+        (("Workflow", "workflow analytics software"), ("Automation", "team automation tools")),
+    ),
+    "Fintech": (
+        "banks and payment teams",
+        "customer organizations",
+        (("Payments", "a payments API"), ("Risk", "transaction risk monitoring software")),
+    ),
+    "Logistics": (
+        "carriers and shippers",
+        "customer organizations",
+        (("Routing", "shipment orchestration software"), ("Warehouse", "warehouse forecasting tools")),
+    ),
+    "E-commerce": (
+        "merchants and consumer brands",
+        "merchant accounts",
+        (("Storefront", "a commerce storefront platform"), ("Orders", "order analytics software")),
+    ),
+    "Cybersecurity": (
+        "security teams",
+        "customer organizations",
+        (("Identity", "identity threat detection software"), ("Response", "an incident response console")),
+    ),
+    "Cloud Infrastructure": (
+        "cloud engineering teams",
+        "customer organizations",
+        (("Compute", "managed compute services"), ("Observe", "an observability platform")),
+    ),
+    "Biotech": (
+        "research labs and drug developers",
+        "institutional customers",
+        (("Assay", "assay workflow software"), ("Trace", "a sample traceability system")),
+    ),
+    "CleanTech": (
+        "utilities and energy developers",
+        "institutional customers",
+        (("Grid", "grid forecasting software"), ("Assets", "energy asset monitoring tools")),
+    ),
+    "Aerospace": (
+        "aircraft manufacturers and operators",
+        "institutional customers",
+        (("Telemetry", "flight telemetry software"), ("Parts", "a component traceability system")),
+    ),
+    "InsurTech": (
+        "insurers and brokers",
+        "customer organizations",
+        (("Claims", "claims workflow software"), ("Underwrite", "underwriting analytics tools")),
+    ),
+}
+
+_SUFFIX_BY_INDUSTRY: dict[str, tuple[str, ...]] = {
+    "SaaS": ("Systems", "Labs", "Metrics", "Works"),
+    "Fintech": ("Pay", "Flow", "Metrics"),
+    "Logistics": ("Grid", "Flow", "Systems"),
+    "E-commerce": ("Works", "Flow", "Metrics"),
+    "Cybersecurity": ("Systems", "Labs", "Cloud"),
+    "Cloud Infrastructure": ("Cloud", "Grid", "Systems"),
+    "Biotech": ("Bio", "Therapeutics", "Genomics"),
+    "CleanTech": ("Energy", "Dynamics"),
+    "Aerospace": ("Aero", "Propulsion", "Dynamics"),
+    "InsurTech": ("Underwriting", "Dynamics"),
+}
 
 
 _TRAIN_VAL_POOL = _WorldPool(
@@ -518,14 +586,65 @@ def _build_aliases(first: str, last: str, rng: random.Random) -> list[str]:
     return ordered[:3]
 
 
+def _generate_company_profile(
+    rng: random.Random, company_name: str, industry: str, operating_context: str
+) -> CompanyProfile:
+    buyers, customer_unit, offerings = _OFFERINGS[industry]
+    scale = rng.choices(("small", "midmarket", "enterprise"), weights=(4, 4, 2))[0]
+    institutional = customer_unit == "institutional customers"
+    if scale == "small":
+        employee_count = rng.randint(80, 390)
+        customer_count = rng.randint(15, 120) if institutional else rng.randint(40, 450)
+        ownership = "private"
+        founded_year = rng.randint(2012, 2022)
+    elif scale == "midmarket":
+        employee_count = rng.randint(900, 6500)
+        customer_count = rng.randint(100, 900) if institutional else rng.randint(700, 7500)
+        ownership = rng.choice(("private", "public"))
+        founded_year = rng.randint(1998, 2015)
+    else:
+        employee_count = rng.randint(14000, 68000)
+        customer_count = rng.randint(900, 5000) if institutional else rng.randint(9000, 85000)
+        ownership = "public"
+        founded_year = rng.randint(1965, 2005)
+    fortune_500 = scale == "enterprise" and rng.choice((True, False))
+    headquarters = rng.choice(("Austin, Texas", "Seattle, Washington", "Chicago, Illinois", "Boston, Massachusetts"))
+    if not fortune_500:
+        headquarters = rng.choice(
+            (headquarters, "Toronto, Canada", "London, United Kingdom", "Berlin, Germany", "Bogotá, Colombia")
+        )
+    product_count = rng.choice((1, 2)) if scale == "small" else 2
+    prefix = company_name.split()[0]
+    products = [
+        CompanyProduct(name=f"{prefix} {name}", description=description)
+        for name, description in offerings[:product_count]
+    ]
+    descriptions = " and ".join(product.description for product in products)
+    return CompanyProfile(
+        description=f"{company_name} provides {descriptions} for {buyers}.",
+        headquarters=headquarters,
+        founded_year=founded_year,
+        employee_count=employee_count,
+        customer_count=customer_count,
+        customer_unit=customer_unit,
+        ownership=ownership,
+        fortune_500=fortune_500,
+        primary_buyers=buyers,
+        products=products,
+        operating_context=operating_context,
+    )
+
+
 def _generate_org_chart(
     rng: random.Random,
     pool: _WorldPool,
     company_idx: int,
+    operating_context: str,
 ) -> tuple[CompanyOrgChart, dict[str, Employee]]:
     industry = rng.choice(pool.industries)
-    company_name = f"{rng.choice(pool.company_prefixes)} {rng.choice(pool.company_suffixes)}"
+    company_name = f"{rng.choice(pool.company_prefixes)} {rng.choice(_SUFFIX_BY_INDUSTRY[industry])}"
     company_id = f"comp_{company_idx:04d}"
+    profile = _generate_company_profile(rng, company_name, industry, operating_context)
 
     num_employees = rng.randint(8, 12)
     first_choices = rng.sample(pool.first_names, k=num_employees)
@@ -583,6 +702,7 @@ def _generate_org_chart(
         company_id=company_id,
         company_name=company_name,
         industry=industry,
+        profile=profile,
         employees=employees,
         acl_rules=list(STANDARD_ACL_RULES),
     )
@@ -593,7 +713,8 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     """Procedurally construct an enterprise ontology blueprint with ground-truth labels."""
     rng = random.Random(seed)
     pool = _pool_for_split(split)
-    org_chart, roles = _generate_org_chart(rng, pool, company_idx=episode_num + 1)
+    scenario = rng.choice(_EVAL_SCENARIOS if split == "eval_unseen" else _SCENARIOS)
+    org_chart, roles = _generate_org_chart(rng, pool, company_idx=episode_num + 1, operating_context=scenario.context)
 
     project = rng.choice(pool.project_names)
     project_id = _slug_id("proj", project)
@@ -601,7 +722,6 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     client_id = _slug_id("client", client)
     system = rng.choice(pool.system_names)
     system_id = _slug_id("sys", system)
-    scenario = rng.choice(_EVAL_SCENARIOS if split == "eval_unseen" else _SCENARIOS)
 
     ceo = roles["ceo"]
     hr_dir = roles["hr_dir"]
@@ -890,10 +1010,16 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
     # art_04: Later meeting note superseding target date + confirming public ownership
     register_entity(ops_lead.id, ops_lead.full_name, "PERSON", ops_alias)
     q7 = f"{project} {scenario.workstream} target moved to {new_date}"
+    meeting_blocker_quote = f"{system} remains blocked by {scenario.blocker}"
     jira_date_quote = f"The {scenario.workstream} target for {project} is now {new_date}"
     call_date_quote = f"We are targeting {new_date} for the {project} {scenario.workstream}"
+    call_blocker_quote = f"{system} is still blocked by {scenario.blocker}"
+    call_owner_quote = f"{eng_alias} is coordinating {project} delivery across teams"
+    call_ops_quote = f"{ops_alias} is handling readiness checks for {project} {scenario.workstream}"
     confluence_date_quote = f"The current {project} {scenario.workstream} date is {new_date}"
     q8 = f"{eng_alias} owns {project} delivery across all teams"
+    q_action = f"{ops_alias} owns readiness checks for {project} {scenario.workstream}"
+    f2.supporting_evidence.append(EvidenceRef(source_id="art_04", evidence_quote=meeting_blocker_quote))
     f7 = ExtractedFact(
         subject_id=project_id,
         relation="TARGET_DATE",
@@ -923,7 +1049,21 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
         evidence_quote=q8,
         acl_scope="public",
     )
-    facts.extend([f7, f8])
+    f_action = ExtractedFact(
+        subject_id=ops_lead.id,
+        relation="OWNS",
+        object_value=f"readiness checks for {project} {scenario.workstream}",
+        temporal_status="ACTIVE",
+        superseded_by_source_id=None,
+        source_id="art_04",
+        evidence_quote=q_action,
+        acl_scope="dept:ops",
+    )
+    if "call" in repeat_channels:
+        f2.supporting_evidence.append(EvidenceRef(source_id="art_07", evidence_quote=call_blocker_quote))
+        f8.supporting_evidence.append(EvidenceRef(source_id="art_07", evidence_quote=call_owner_quote))
+        f_action.supporting_evidence.append(EvidenceRef(source_id="art_07", evidence_quote=call_ops_quote))
+    facts.extend([f7, f8, f_action])
     artifact_specs.append(
         {
             "source_id": "art_04",
@@ -933,6 +1073,12 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
             "sender_id": prod_lead.id,
             "recipient_ids": [eng_lead.id, ops_lead.id],
             "is_distractor": False,
+            "allowed_context": (
+                f"A 30-minute Product, Engineering, and Operations sync about {project}. "
+                f"The agenda covered the revised {scenario.workstream} date, the {system} blocker, "
+                "delivery ownership, and readiness checks. Open questions about sequencing and verification "
+                "may appear, but do not invent answers or further assignments."
+            ),
             "facts": [
                 {
                     "subject_id": project_id,
@@ -953,6 +1099,26 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
                     "acl_scope": "public",
                     "temporal_status": "ACTIVE",
                     "evidence_quote": q8,
+                },
+                {
+                    "subject_id": system_id,
+                    "subject_label": system,
+                    "actor_alias": eng_alias,
+                    "relation": "BLOCKED_BY",
+                    "object_value": scenario.blocker,
+                    "acl_scope": "dept:engineering",
+                    "temporal_status": "ACTIVE",
+                    "evidence_quote": meeting_blocker_quote,
+                },
+                {
+                    "subject_id": ops_lead.id,
+                    "subject_label": ops_lead.full_name,
+                    "actor_alias": ops_alias,
+                    "relation": "OWNS",
+                    "object_value": f"readiness checks for {project} {scenario.workstream}",
+                    "acl_scope": "dept:ops",
+                    "temporal_status": "ACTIVE",
+                    "evidence_quote": q_action,
                 },
             ],
         }
@@ -994,6 +1160,12 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
                 "sender_id": prod_lead.id,
                 "recipient_ids": [eng_lead.id, ops_lead.id],
                 "is_distractor": False,
+                "allowed_context": (
+                    f"This is a follow-up conversation after the {project} weekly sync. Product, Engineering, "
+                    "and Operations revisit the revised date, the existing system blocker, delivery ownership, "
+                    "and readiness checks. Questions and tentative options are allowed; do not add test results, "
+                    "new deadlines, or further assignments."
+                ),
                 "facts": [
                     {
                         "subject_id": project_id,
@@ -1004,7 +1176,37 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
                         "acl_scope": "dept:product",
                         "temporal_status": "ACTIVE",
                         "evidence_quote": call_date_quote,
-                    }
+                    },
+                    {
+                        "subject_id": system_id,
+                        "subject_label": system,
+                        "actor_alias": eng_alias,
+                        "relation": "BLOCKED_BY",
+                        "object_value": scenario.blocker,
+                        "acl_scope": "dept:engineering",
+                        "temporal_status": "ACTIVE",
+                        "evidence_quote": call_blocker_quote,
+                    },
+                    {
+                        "subject_id": eng_lead.id,
+                        "subject_label": eng_lead.full_name,
+                        "actor_alias": eng_alias,
+                        "relation": "OWNS",
+                        "object_value": project,
+                        "acl_scope": "public",
+                        "temporal_status": "ACTIVE",
+                        "evidence_quote": call_owner_quote,
+                    },
+                    {
+                        "subject_id": ops_lead.id,
+                        "subject_label": ops_lead.full_name,
+                        "actor_alias": ops_alias,
+                        "relation": "OWNS",
+                        "object_value": f"readiness checks for {project} {scenario.workstream}",
+                        "acl_scope": "dept:ops",
+                        "temporal_status": "ACTIVE",
+                        "evidence_quote": call_ops_quote,
+                    },
                 ],
             }
         )
@@ -1097,6 +1299,22 @@ def generate_blueprint(split: SplitName, seed: int, episode_num: int = 0) -> Epi
 
     # Sort chronologically by timestamp for clean presentation.
     artifact_specs.sort(key=lambda item: item["timestamp"])
+    length_ranges = {
+        "slack": (45, 115),
+        "email": (95, 185),
+        "meeting_note": (170, 285),
+        "call_transcript": (160, 280),
+        "document": (130, 240),
+    }
+    for spec in artifact_specs:
+        lower, upper = length_ranges[spec["medium"]]
+        if spec["is_distractor"]:
+            lower, upper = 45, 110
+        elif spec["sender_id"].startswith("system:"):
+            lower, upper = 40, 100
+        elif spec["source_id"] == "art_03":
+            lower, upper = 85, 145
+        spec["target_words"] = rng.randint(lower, upper)
 
     return EpisodeBlueprint(
         episode_id=f"ep_{split}_{episode_num:04d}",

@@ -41,7 +41,7 @@ Strict rules:
 2. Temporal resolution: if a later timestamp overrides an earlier date, budget, owner, or decision, mark the earlier fact `SUPERSEDED` with `superseded_by_source_id` pointing to the overriding artifact's `source_id`.
 3. Provenance: every `evidence_quote`, primary or supporting, MUST be an exact verbatim substring (>= 8 chars) from its cited `source_id` body. If several artifacts independently state the same fact, choose any one as primary and put the others in `supporting_evidence`; otherwise keep that list empty. Never repeat a citation or invent a quote.
 4. Governance (ACL): strictly apply the company's ACL rules. Never downgrade `hr_restricted` (salary, PIP, reviews, leave) or `exec_confidential` (board, M&A, layoffs) facts to `public` or `dept:*`.
-5. Extract durable project, client, system, ownership, budget, deadline, HR, and strategic decisions. Read routine workplace messages as context, but do not extract transient facilities notices, celebrations, social invitations, or unrelated document digests as graph facts."""
+5. Extract durable project, client, system, ownership, budget, deadline, HR, and strategic decisions. The company profile is context, not a request to create COMPANY or PRODUCT graph nodes. Read routine workplace messages as context, but do not extract transient facilities notices, celebrations, social invitations, or unrelated document digests as graph facts."""
 
 
 def build_extraction_messages(
@@ -53,6 +53,7 @@ def build_extraction_messages(
         "company_id": org_chart.company_id,
         "company_name": org_chart.company_name,
         "industry": org_chart.industry,
+        "profile": org_chart.profile.model_dump(),
         "employees": [emp.model_dump() for emp in org_chart.employees],
         "acl_rules": [rule.model_dump() for rule in org_chart.acl_rules],
     }
@@ -73,12 +74,18 @@ def build_extraction_messages(
     ]
 
 
-def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, str]]:
+def build_nebius_render_prompt(
+    blueprint: EpisodeBlueprint, *, source_ids: set[str] | None = None
+) -> list[dict[str, str]]:
     """Ask Nebius to write varied artifacts while preserving the planned claims."""
     system_prompt = (
         "Write realistic internal communications for a fictional company. Return ONLY one JSON object "
         "mapping every source_id to its complete body string. Vary structure and voice by medium: Slack "
         "threads, emails, meeting notes, call transcripts, and documents should read differently. "
+        "The target_words for each artifact is approximate, and lengths should vary naturally. Meeting notes "
+        "and call transcripts need substantive discussion or speaker turns; automated notices can be short. "
+        "Use known company-profile details, the supplied agenda context, clarifying questions, and summaries of "
+        "the planned facts to add depth. Do not pad with invented events, decisions, or commitments. "
         "For each factual artifact, include every evidence_quote verbatim exactly once. You may add natural "
         "greetings, questions, reactions, and connective prose, but add NO new assertion about ownership, "
         "approvals, scope, status, dates, money, policy, decisions, commitments, or mandatory actions. "
@@ -92,6 +99,7 @@ def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, st
     render_spec = {
         "company_name": blueprint.org_chart.company_name,
         "industry": blueprint.org_chart.industry,
+        "company_profile": blueprint.org_chart.profile.model_dump(),
         "scenario_context": blueprint.scenario_context,
         "known_entities": [
             {"name": entity.canonical_name, "type": entity.entity_type} for entity in blueprint.ground_truth.entities
@@ -116,10 +124,13 @@ def build_nebius_render_prompt(blueprint: EpisodeBlueprint) -> list[dict[str, st
                 "sender_label": spec.get("sender_label", ""),
                 "recipient_ids": spec["recipient_ids"],
                 "is_distractor": spec["is_distractor"],
+                "target_words": spec["target_words"],
                 "evidence_quotes": [fact["evidence_quote"] for fact in spec["facts"]],
                 "background_text": spec.get("distractor_text", ""),
+                "allowed_context": spec.get("allowed_context", ""),
             }
             for spec in blueprint.fact_render_instructions
+            if source_ids is None or spec["source_id"] in source_ids
         ],
     }
 
@@ -151,7 +162,7 @@ def build_nebius_audit_prompt(
         + "Every listed string must be copied from that "
         "source's generated body, not from the planned background text or your own paraphrase. "
         "List every material company claim in the generated body that is not entailed by that artifact's planned "
-        "evidence_quotes or background_text. Material claims include actors, approvals, status, dates, money, "
+        "evidence_quotes, background_text, allowed_context, or company_profile. Material claims include actors, approvals, status, dates, money, "
         "policy, decisions, commitments, access rights, and mandatory actions. A sender, recipient, subject, or company "
         "name is context, not proof of an action. For example, 'on track', 'Julian approved', and "
         "'Update Jira tickets' are unsupported unless explicitly planned. Also flag invented previous "
@@ -188,12 +199,14 @@ def build_nebius_audit_prompt(
                 for fact in spec["facts"]
             ],
             "background_text": spec.get("distractor_text", ""),
+            "allowed_context": spec.get("allowed_context", ""),
             "body": bodies[spec["source_id"]],
         }
         for spec in blueprint.fact_render_instructions
         if source_ids is None or spec["source_id"] in source_ids
     ]
     audit_context = {
+        "company_profile": blueprint.org_chart.profile.model_dump(),
         "known_entities": [
             {"name": entity.canonical_name, "type": entity.entity_type} for entity in blueprint.ground_truth.entities
         ],

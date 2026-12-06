@@ -1,0 +1,7 @@
+# Company profile and artifact length pilot — 2026-12-05
+
+The earlier v12 unseen-evaluation draft had a 41-word meeting note because the blueprint supplied only two evidence quotes and gave Nebius no length guidance. The v16 blueprint supplies a company profile, approximate word targets, an agenda brief, and four planned facts in the meeting note. A follow-up call can cite those same facts independently.
+
+The v16 unseen-evaluation examples show two fictional biotech companies. Veridian Genomics is a private firm with 324 employees and 29 institutional customers. Zephyr Dynamics is a private firm with 143 employees and 317 institutional customers. The profile records their products, buyers, location, founding year, operating situation, and that the visible employee directory is only the cast for the episode. Across 100 seeded training blueprints, the generator also produced both public and private companies and Fortune 500 status only for public companies.
+
+The two generated meeting notes were 274 and 221 words against approximate targets of 236 and 248. The second episode's call transcript was 165 words against a target of 163. Both episodes remained quarantined: the first lost one planned quote, and the second had unsupported claims. Longer prose gives the model more room to invent details, so length alone is not a quality signal. The reviewer keeps quote integrity and claim filtering ahead of any training export.
