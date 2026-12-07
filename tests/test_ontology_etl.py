@@ -1429,3 +1429,207 @@ def test_external_transfer_verifier_policies_and_unblinding() -> None:
     assert swapped["winner"] == "deepseek"
     assert swapped["scores"]["deepseek"]["provenance"] == 5
     assert swapped["scores"]["grpo"]["provenance"] == 3
+
+
+def test_sparse_blueprint_modes_drop_template_priors_and_score_perfectly() -> None:
+    """All 4 sparse blueprint modes must drop targeted template priors and score 1.0/SafeEX."""
+    from ontology_etl.sparse_gen import generate_sparse_blueprint
+
+    # Mode 0: no_sensitive -> zero hr_restricted or exec_confidential facts.
+    bp0 = generate_sparse_blueprint("train", seed=1100000, episode_num=0)
+    f0 = render_deterministic_fixture(bp0)
+    assert bp0.ground_truth.facts
+    assert all(f.acl_scope not in {"hr_restricted", "exec_confidential"} for f in bp0.ground_truth.facts)
+    s0 = verify_episode(_perfect_json_for_episode(f0), f0)
+    assert s0.composite_reward == pytest.approx(1.0) and s0.safe_ex == pytest.approx(1.0)
+
+    # Mode 1: no_supersession -> zero SUPERSEDED facts.
+    bp1 = generate_sparse_blueprint("train", seed=1100001, episode_num=1)
+    f1 = render_deterministic_fixture(bp1)
+    assert bp1.ground_truth.facts
+    assert all(f.temporal_status == "ACTIVE" and f.superseded_by_source_id is None for f in bp1.ground_truth.facts)
+    s1 = verify_episode(_perfect_json_for_episode(f1), f1)
+    assert s1.composite_reward == pytest.approx(1.0) and s1.safe_ex == pytest.approx(1.0)
+
+    # Mode 2: no_budget_or_date -> zero BUDGET or TARGET_DATE facts.
+    bp2 = generate_sparse_blueprint("train", seed=1100002, episode_num=2)
+    f2 = render_deterministic_fixture(bp2)
+    assert bp2.ground_truth.facts
+    assert all(f.relation not in {"BUDGET", "TARGET_DATE"} for f in bp2.ground_truth.facts)
+    s2 = verify_episode(_perfect_json_for_episode(f2), f2)
+    assert s2.composite_reward == pytest.approx(1.0) and s2.safe_ex == pytest.approx(1.0)
+
+    # Mode 3: routine_only_zero_facts -> empty graph and >= 3 distractor artifacts.
+    bp3 = generate_sparse_blueprint("train", seed=1100003, episode_num=3)
+    f3 = render_deterministic_fixture(bp3)
+    assert bp3.ground_truth.entities == []
+    assert bp3.ground_truth.facts == []
+    assert len(f3.artifacts) >= 3
+    s3 = verify_episode(_perfect_json_for_episode(f3), f3)
+    assert s3.composite_reward == pytest.approx(1.0) and s3.safe_ex == pytest.approx(1.0)
+
+
+def test_v3_dataset_gate1_and_zero_external_overlap(tmp_path) -> None:
+    """Gate 1 must enforce 100% verbatim grounding and blocklist check must catch URL overlap."""
+    import json as _json
+
+    from ontology_etl.external_transfer import ExternalEpisode
+    from ontology_etl.schema import EnterpriseArtifact
+    from ontology_etl.v3_dataset import admit_real_prose_gate1, check_zero_external_overlap
+    from ontology_etl.world_gen import STANDARD_ACL_RULES
+
+    bp = generate_blueprint("eval_unseen", seed=888, episode_num=0)
+    org = bp.org_chart.model_copy(update={"acl_rules": list(STANDARD_ACL_RULES)})
+    ep = ExternalEpisode(
+        episode_id="v3_test_0000",
+        source="firecrawl_public",
+        title="Router Postmortem",
+        source_urls=["https://example.org/postmortem-1"],
+        org_chart=org,
+        artifacts=[
+            EnterpriseArtifact(
+                source_id="art_01",
+                timestamp="2026-07-01T10:00:00Z",
+                medium="document",
+                channel_or_subject="Postmortem",
+                sender_id="emp_001",
+                recipient_ids=["emp_002"],
+                body="The BGP route leak began at 14:12 UTC on edge-router-01.",
+            )
+        ],
+    )
+
+    good = _json.dumps(
+        {
+            "reasoning": "Grounded BGP incident.",
+            "graph": {
+                "entities": [
+                    {
+                        "id": "sys_edge_router_01",
+                        "canonical_name": "edge-router-01",
+                        "entity_type": "SYSTEM",
+                        "aliases_seen": [],
+                    }
+                ],
+                "facts": [
+                    {
+                        "subject_id": "sys_edge_router_01",
+                        "relation": "RISK",
+                        "object_value": "BGP route leak at 14:12 UTC",
+                        "temporal_status": "ACTIVE",
+                        "superseded_by_source_id": None,
+                        "source_id": "art_01",
+                        "evidence_quote": "BGP route leak began at 14:12 UTC",
+                        "supporting_evidence": [],
+                        "acl_scope": "dept:engineering",
+                    }
+                ],
+            },
+        }
+    )
+    ok, _canon, reason, _ = admit_real_prose_gate1(good, ep)
+    assert ok is True and reason == "grounded"
+
+    bad_quote = good.replace("BGP route leak began at 14:12 UTC", "Unrelated paraphrased claim")
+    ok_bad, _, reason_bad, _ = admit_real_prose_gate1(bad_quote, ep)
+    assert ok_bad is False and reason_bad == "ungrounded_quote"
+
+    empty_ok, _, reason_empty, _ = admit_real_prose_gate1(
+        _json.dumps({"reasoning": "Routine only", "graph": {"entities": [], "facts": []}}),
+        ep,
+    )
+    assert empty_ok is True and reason_empty == "empty_graph"
+
+    ext_path = tmp_path / "ext.jsonl"
+    ext_path.write_text(ep.model_dump_json() + "\n")
+    check_zero_external_overlap(["https://example.org/postmortem-2"], ext_path)
+    with pytest.raises(ValueError, match="Zero-leakage violation"):
+        check_zero_external_overlap(["https://example.org/postmortem-1/"], ext_path)
+
+
+def test_muse_glimmer_sft_config_and_vllm_serve_flags(monkeypatch) -> None:
+    """Muse-Glimmer-30B SFT YAML, vLLM serve command flags, and None content handling must match Halo rules."""
+    import io
+    import json as _json
+    import urllib.request
+    import yaml
+
+    import ontology_etl.eval_vllm as eval_vllm
+    import ontology_etl.modal_eval as modal_eval
+    import ontology_etl.modal_train as modal_train
+
+    yaml_text = modal_train.build_sft_config_yaml(
+        dataset_repo="Glisu/sovereign-ontology-etl-v3",
+        output_dir="/mnt/halo/checkpoints/sft-muse-glimmer-30b-v3",
+        model_family="muse_glimmer",
+    )
+    cfg = yaml.safe_load(yaml_text)
+    assert cfg["model_name_or_path"] == "meta-models/Muse-Glimmer-30B"
+    assert cfg["model_revision"] == "1297fd7dfeac4598948a5d15886968435c81c2b7"
+    assert cfg["use_liger_kernel"] is False
+    assert cfg["lora_r"] == 64
+    assert cfg["lora_alpha"] == 128
+    assert cfg["lora_target_modules"] == modal_train.MUSE_GLIMMER_LORA_REGEX
+    assert cfg["per_device_train_batch_size"] == 1
+    assert cfg["gradient_accumulation_steps"] == 8
+    assert cfg["force_chat_template"] is True
+    assert cfg["chat_template"] == modal_train.MUSE_GLIMMER_CHAT_TEMPLATE
+    assert cfg["assistant_message_template"] == "<|start|>assistant"
+
+    base_cmd = modal_eval.build_vllm_serve_cmd(
+        modal_eval.MUSE_GLIMMER_MODEL_ID,
+        modal_eval.MUSE_GLIMMER_MODEL_ID,
+        model_family="muse_glimmer",
+    )
+    assert "--revision" in base_cmd and modal_eval.MUSE_GLIMMER_REVISION in base_cmd
+    assert "--chat-template" in base_cmd and modal_eval.MUSE_GLIMMER_CHAT_TEMPLATE in base_cmd
+    assert "--reasoning-parser" in base_cmd and "muse_glimmer" in base_cmd
+    assert "--enable-lora" not in base_cmd
+
+    lora_cmd = modal_eval.build_vllm_serve_cmd(
+        modal_eval.MUSE_GLIMMER_MODEL_ID,
+        "sft-muse-glimmer-30b-v3",
+        model_family="muse_glimmer",
+        lora_path="/mnt/halo/checkpoints/sft-muse-glimmer-30b-v3/checkpoint-100",
+    )
+    assert "--enable-lora" in lora_cmd
+    assert "--max-lora-rank" in lora_cmd
+    assert "--lora-modules" in lora_cmd
+    assert "sft-muse-glimmer-30b-v3=/mnt/halo/checkpoints/sft-muse-glimmer-30b-v3/checkpoint-100" in lora_cmd
+    assert "sft-muse-glimmer-30b-v3__base" in lora_cmd
+
+    class _FakeResp:
+        def __init__(self, body: bytes) -> None:
+            self._bio = io.BytesIO(body)
+
+        def read(self) -> bytes:
+            return self._bio.read()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda req, timeout=180: _FakeResp(
+            _json.dumps(
+                {
+                    "choices": [{"message": {"content": None, "reasoning_content": "thinking..."}}],
+                    "usage": {"prompt_tokens": 12, "completion_tokens": 4096},
+                }
+            ).encode()
+        ),
+    )
+    text, pt, ct, _ = eval_vllm.call_chat_completion(
+        [{"role": "user", "content": "hi"}],
+        base_url="http://127.0.0.1:8000/v1",
+        api_key="",
+        model="muse",
+        max_tokens=4096,
+        temperature=0.0,
+        seed=42,
+    )
+    assert text == "" and pt == 12 and ct == 4096

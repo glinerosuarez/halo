@@ -28,6 +28,7 @@ from ontology_etl.schema import (
     RenderedEpisode,
     SplitName,
 )
+from ontology_etl.sparse_gen import generate_sparse_blueprint
 from ontology_etl.stress_gen import generate_stress_blueprint
 from ontology_etl.verifier import verify_episode
 from ontology_etl.world_gen import generate_blueprint
@@ -212,6 +213,7 @@ def _process_episode_slot(
     reasoning_effort: str | None = "none",
     seed_offset: int = 0,
     stress: bool = False,
+    sparse: bool = False,
     max_overflow_attempts: int = 3,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     episode_id = f"ep_{split}_{slot_idx:04d}"
@@ -226,7 +228,9 @@ def _process_episode_slot(
 
     rejections: list[dict[str, Any]] = []
     base_seed = _SPLIT_BASE_SEEDS[split] + seed_offset + slot_idx
-    blueprint_fn = generate_stress_blueprint if stress else generate_blueprint
+    if stress and sparse:
+        raise ValueError("stress and sparse cannot both be True")
+    blueprint_fn = generate_stress_blueprint if stress else (generate_sparse_blueprint if sparse else generate_blueprint)
     for overflow in range(max_overflow_attempts):
         seed = base_seed + overflow * 10_000
         blueprint = blueprint_fn(split, seed=seed, episode_num=slot_idx)
@@ -287,8 +291,11 @@ def build_corpus(
     reasoning_effort: str | None = "none",
     seed_offset: int = 0,
     stress: bool = False,
+    sparse: bool = False,
 ) -> dict[str, Any]:
     """Concurrently render, verify, and export splits to SFT and episode JSONL files."""
+    if stress and sparse:
+        raise ValueError("stress and sparse cannot both be True")
     output_dir.mkdir(parents=True, exist_ok=True)
     summary_splits: dict[str, Any] = {}
     print_lock = threading.Lock()
@@ -313,6 +320,7 @@ def build_corpus(
                         reasoning_effort=reasoning_effort,
                         seed_offset=seed_offset,
                         stress=stress,
+                        sparse=sparse,
                     ): idx
                     for idx in range(count)
                 }
@@ -383,6 +391,7 @@ def build_corpus(
         "api_url": api_url,
         "seed_offset": seed_offset,
         "stress": stress,
+        "sparse": sparse,
         "workers": workers,
         "splits": summary_splits,
     }
@@ -404,6 +413,7 @@ def main() -> None:
     parser.add_argument("--reasoning-effort", default="none")
     parser.add_argument("--seed-offset", type=int, default=0)
     parser.add_argument("--stress", action="store_true")
+    parser.add_argument("--sparse", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=Path("data/v1_corpus"))
     parser.add_argument("--env-file", type=Path, default=Path(".env"))
     args = parser.parse_args()
@@ -423,6 +433,7 @@ def main() -> None:
         reasoning_effort=reasoning_effort,
         seed_offset=args.seed_offset,
         stress=args.stress,
+        sparse=args.sparse,
     )
     sys.stdout.write(json.dumps(manifest, indent=2) + "\n")
 

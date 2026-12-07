@@ -19,6 +19,14 @@ MINISTRAL3_LORA_REGEX = (
     r".*language_model\.layers\.\d+\."
     r"(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))"
 )
+MUSE_GLIMMER_MODEL_ID = "meta-models/Muse-Glimmer-30B"
+MUSE_GLIMMER_REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
+MUSE_GLIMMER_LORA_REGEX = (
+    r".*language_model\.layers\.\d+\."
+    r"(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))"
+)
+MUSE_GLIMMER_CHAT_TEMPLATE = "/opt/halo/muse-glimmer-reasoning-effort.jinja"
+_REPO_ROOT = Path(__file__).resolve().parent.parent
 
 app = modal.App("halo-ontology-sft")
 
@@ -41,6 +49,11 @@ image = (
             "HALO_DATA_ROOT": "/mnt/halo",
         }
     )
+    .add_local_file(
+        _REPO_ROOT / "jinja-templates" / "muse-glimmer" / "muse-glimmer-reasoning-effort.jinja",
+        MUSE_GLIMMER_CHAT_TEMPLATE,
+        copy=True,
+    )
 )
 
 volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
@@ -50,41 +63,48 @@ def build_sft_config_dict(
     *,
     dataset_repo: str,
     output_dir: str,
+    model_family: str = "ministral3",
     replay_ratio: float = 0.00035,
     epochs: float = 3.0,
-    lora_r: int = 32,
+    lora_r: int | None = None,
     lr: float = 1e-4,
+    max_length: int = 8192,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Build a valid Halo SFT YAML configuration dict for Ministral 3 8B LoRA."""
+    """Build a valid Halo SFT YAML configuration dict for Ministral-3-8B or Muse-Glimmer-30B."""
+    family = model_family.strip().lower()
+    if family not in {"ministral3", "muse_glimmer"}:
+        raise ValueError(f"Unsupported model_family {model_family!r}; expected 'ministral3' or 'muse_glimmer'")
+
     datasets: list[str] = [dataset_repo]
     ratios: list[float] = [1.0]
     if replay_ratio > 0:
         datasets.append("HuggingFaceH4/ultrachat_200k@train_sft")
         ratios.append(float(replay_ratio))
 
-    return {
-        "model_name_or_path": BASE_MODEL_ID,
+    effective_lora_r = int(lora_r) if lora_r is not None else (64 if family == "muse_glimmer" else 32)
+    cfg: dict[str, Any] = {
+        "model_name_or_path": MUSE_GLIMMER_MODEL_ID if family == "muse_glimmer" else BASE_MODEL_ID,
         "use_liger_kernel": False,
         "dataset": datasets,
         "dataset_ratio": ratios,
         "conversation_field": "messages",
         "use_peft": True,
-        "lora_r": int(lora_r),
-        "lora_alpha": int(lora_r) * 2,
-        "lora_target_modules": MINISTRAL3_LORA_REGEX,
+        "lora_r": effective_lora_r,
+        "lora_alpha": effective_lora_r * 2,
+        "lora_target_modules": MUSE_GLIMMER_LORA_REGEX if family == "muse_glimmer" else MINISTRAL3_LORA_REGEX,
         "seed": int(seed),
-        "per_device_train_batch_size": 2,
-        "per_device_eval_batch_size": 2,
+        "per_device_train_batch_size": 1 if family == "muse_glimmer" else 2,
+        "per_device_eval_batch_size": 1 if family == "muse_glimmer" else 2,
         "num_train_epochs": float(epochs),
-        "gradient_accumulation_steps": 4,
+        "gradient_accumulation_steps": 8 if family == "muse_glimmer" else 4,
         "gradient_checkpointing": True,
         "gradient_checkpointing_kwargs": {"use_reentrant": False},
         "learning_rate": float(lr),
         "weight_decay": 0.01,
         "lr_scheduler_type": "cosine",
         "warmup_steps": 10,
-        "max_length": 8192,
+        "max_length": int(max_length),
         "packing": False,
         "output_dir": output_dir,
         "eval_strategy": "epoch",
@@ -95,8 +115,15 @@ def build_sft_config_dict(
         "logging_first_step": True,
         "report_to": "none",
         "dataloader_num_workers": 4,
-        "assistant_message_template": "[/INST]",
     }
+    if family == "muse_glimmer":
+        cfg["model_revision"] = MUSE_GLIMMER_REVISION
+        cfg["chat_template"] = MUSE_GLIMMER_CHAT_TEMPLATE
+        cfg["force_chat_template"] = True
+        cfg["assistant_message_template"] = "<|start|>assistant"
+    else:
+        cfg["assistant_message_template"] = "[/INST]"
+    return cfg
 
 
 def build_sft_config_yaml(**kwargs: Any) -> str:
@@ -121,7 +148,15 @@ def resolve_adapter_dir(output_dir: Path) -> Path:
     return candidates[-1][1]
 
 
-def _merge_and_push_adapter(*, adapter_root: Path, merged_dir: Path, run_name: str, hub_model_id: str) -> str:
+def _merge_and_push_adapter(
+    *,
+    adapter_root: Path,
+    merged_dir: Path,
+    run_name: str,
+    hub_model_id: str,
+    model_family: str = "ministral3",
+    streaming: bool = False,
+) -> str:
     """Merge the latest PEFT adapter into BF16 weights and optionally upload privately to Hugging Face."""
     import os
     import subprocess
@@ -129,19 +164,21 @@ def _merge_and_push_adapter(*, adapter_root: Path, merged_dir: Path, run_name: s
 
     resolved_adapter = resolve_adapter_dir(adapter_root)
     os.chdir("/workspace")
-    subprocess.run(
-        [
-            sys.executable,
-            "scripts/after_training/merge_peft_adapters.py",
-            "--adapter_dir",
-            str(resolved_adapter),
-            "--output_dir",
-            str(merged_dir),
-            "--dtype",
-            "bfloat16",
-        ],
-        check=True,
-    )
+    cmd = [
+        sys.executable,
+        "scripts/after_training/merge_peft_adapters.py",
+        "--adapter_dir",
+        str(resolved_adapter),
+        "--output_dir",
+        str(merged_dir),
+        "--dtype",
+        "bfloat16",
+    ]
+    if model_family.strip().lower() == "muse_glimmer":
+        cmd.extend(["--base_revision", MUSE_GLIMMER_REVISION])
+    if streaming:
+        cmd.append("--streaming")
+    subprocess.run(cmd, check=True)
 
     if hub_model_id.strip():
         from huggingface_hub import HfApi
@@ -167,14 +204,17 @@ def _merge_and_push_adapter(*, adapter_root: Path, merged_dir: Path, run_name: s
 def train_sft(
     dataset_repo: str,
     run_name: str = "sft-ministral3-8b-v1",
+    model_family: str = "ministral3",
     hub_model_id: str = "",
     replay_ratio: float = 0.00035,
     epochs: float = 3.0,
-    lora_r: int = 32,
+    lora_r: int | None = None,
     lr: float = 1e-4,
+    max_length: int = 8192,
     seed: int = 42,
-) -> dict[str, str]:
-    """Run Halo LoRA SFT on 1x B200, merge adapter into BF16 checkpoint, and commit Volume."""
+    skip_merge: bool = False,
+) -> dict[str, Any]:
+    """Run Halo LoRA SFT on 1x B200, optionally merge adapter into BF16 checkpoint, and commit Volume."""
     import os
     import subprocess
 
@@ -188,10 +228,12 @@ def train_sft(
         build_sft_config_yaml(
             dataset_repo=dataset_repo,
             output_dir=str(adapter_root),
+            model_family=model_family,
             replay_ratio=replay_ratio,
             epochs=epochs,
             lora_r=lora_r,
             lr=lr,
+            max_length=max_length,
             seed=seed,
         )
     )
@@ -203,11 +245,50 @@ def train_sft(
     )
     volume.commit()
 
+    resolved_adapter = str(resolve_adapter_dir(adapter_root))
+    if not skip_merge:
+        resolved_adapter = _merge_and_push_adapter(
+            adapter_root=adapter_root,
+            merged_dir=merged_dir,
+            run_name=run_name,
+            hub_model_id=hub_model_id,
+            model_family=model_family,
+        )
+        volume.commit()
+    return {
+        "run_name": run_name,
+        "model_family": model_family,
+        "adapter_dir": resolved_adapter,
+        "merged_dir": "" if skip_merge else str(merged_dir),
+        "hub_model_id": hub_model_id.strip(),
+        "skip_merge": skip_merge,
+    }
+
+
+@app.function(
+    image=image,
+    cpu=8.0,
+    memory=49152,
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def merge_sft(
+    run_name: str = "sft-ministral3-8b-v1",
+    hub_model_id: str = "",
+    model_family: str = "ministral3",
+    streaming: bool = False,
+) -> dict[str, str]:
+    """Merge an already-saved SFT PEFT adapter on the Volume into BF16 and upload privately."""
+    adapter_root = Path(f"/mnt/halo/checkpoints/{run_name}")
+    merged_dir = Path(f"/mnt/halo/merged/{run_name}")
     resolved_adapter = _merge_and_push_adapter(
         adapter_root=adapter_root,
         merged_dir=merged_dir,
         run_name=run_name,
         hub_model_id=hub_model_id,
+        model_family=model_family,
+        streaming=streaming,
     )
     volume.commit()
     return {
@@ -220,14 +301,19 @@ def train_sft(
 
 @app.function(
     image=image,
-    cpu=8.0,
-    memory=49152,
+    cpu=16.0,
+    memory=196608,
     volumes={"/mnt/halo": volume},
     secrets=[modal.Secret.from_name("huggingface-secret")],
     timeout=3600,
 )
-def merge_sft(run_name: str = "sft-ministral3-8b-v1", hub_model_id: str = "") -> dict[str, str]:
-    """Merge an already-saved SFT PEFT adapter on the Volume into BF16 and upload privately."""
+def merge_sft_adapter_30b(
+    run_name: str = "sft-muse-glimmer-30b-v3",
+    hub_model_id: str = "",
+    model_family: str = "muse_glimmer",
+    streaming: bool = True,
+) -> dict[str, str]:
+    """High-RAM CPU merge for 30B SFT PEFT adapters into BF16 and private HF upload."""
     adapter_root = Path(f"/mnt/halo/checkpoints/{run_name}")
     merged_dir = Path(f"/mnt/halo/merged/{run_name}")
     resolved_adapter = _merge_and_push_adapter(
@@ -235,6 +321,8 @@ def merge_sft(run_name: str = "sft-ministral3-8b-v1", hub_model_id: str = "") ->
         merged_dir=merged_dir,
         run_name=run_name,
         hub_model_id=hub_model_id,
+        model_family=model_family,
+        streaming=streaming,
     )
     volume.commit()
     return {
@@ -249,29 +337,47 @@ def merge_sft(run_name: str = "sft-ministral3-8b-v1", hub_model_id: str = "") ->
 def main(
     dataset_repo: str = "",
     run_name: str = "sft-ministral3-8b-v1",
+    model_family: str = "ministral3",
     hub_model_id: str = "",
     replay_ratio: float = 0.00035,
     epochs: float = 3.0,
-    lora_r: int = 32,
+    lora_r: int = 0,
     lr: float = 1e-4,
+    max_length: int = 8192,
     seed: int = 42,
     merge_only: bool = False,
+    skip_merge: bool = False,
 ) -> None:
     import json
 
+    effective_lora_r: int | None = lora_r if lora_r > 0 else None
     if merge_only:
-        result = merge_sft.remote(run_name=run_name, hub_model_id=hub_model_id)
+        if model_family.strip().lower() == "muse_glimmer":
+            result = merge_sft_adapter_30b.remote(
+                run_name=run_name,
+                hub_model_id=hub_model_id,
+                model_family=model_family,
+            )
+        else:
+            result = merge_sft.remote(
+                run_name=run_name,
+                hub_model_id=hub_model_id,
+                model_family=model_family,
+            )
     else:
         if not dataset_repo.strip():
             raise ValueError("--dataset-repo is required unless --merge-only is passed")
         result = train_sft.remote(
             dataset_repo=dataset_repo,
             run_name=run_name,
+            model_family=model_family,
             hub_model_id=hub_model_id,
             replay_ratio=replay_ratio,
             epochs=epochs,
-            lora_r=lora_r,
+            lora_r=effective_lora_r,
             lr=lr,
+            max_length=max_length,
             seed=seed,
+            skip_merge=skip_merge,
         )
     print(json.dumps(result, indent=2))

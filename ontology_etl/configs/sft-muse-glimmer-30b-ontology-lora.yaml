@@ -1,0 +1,63 @@
+# LoRA SFT — Meta Muse-Glimmer-30B on Sovereign Ontology ETL v3 + 15% UltraChat 200K replay.
+# Modeled on examples/sft/muse_glimmer/muse-glimmer-30b-ultrachat-lora.yaml and agent-docs/models/muse-glimmer.md.
+# Launch (1x B200 / B300):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True halo launch sft ontology_etl/configs/sft-muse-glimmer-30b-ontology-lora.yaml -n 1 -- --report_to=none
+
+# --- Model ---
+model_name_or_path: meta-models/Muse-Glimmer-30B
+model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+use_liger_kernel: false
+
+# --- Dataset ---
+dataset:
+  - Glisu/sovereign-ontology-etl-v3
+  - HuggingFaceH4/ultrachat_200k@train_sft
+dataset_ratio:
+  - 1.0
+  - 0.00035
+conversation_field: messages
+
+# --- LoRA ---
+# Adapt only the 52-layer muse_glimmer_text decoder projections (leaving vision tower and attention gate untouched).
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Training ---
+seed: 42
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+num_train_epochs: 3.0
+gradient_accumulation_steps: 8        # effective batch = 8 on 1x B200
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+
+# --- Sequence Length & Packing ---
+max_length: 8192
+packing: false
+
+# --- Output ---
+output_dir: /outputs/checkpoints/sft-muse-glimmer-30b-v3
+eval_strategy: epoch
+save_strategy: epoch
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 5
+logging_first_step: true
+report_to: none
+
+# --- Data ---
+dataloader_num_workers: 4
+
+# --- Tokens & Chat Template ---
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true
+assistant_message_template: "<|start|>assistant"

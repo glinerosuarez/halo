@@ -1,0 +1,59 @@
+# LoRA SFT — Ministral 3 8B on Sovereign Ontology ETL v3 + 15% UltraChat 200K replay.
+# Modeled on ontology_etl/configs/sft-ministral3-8b-ontology-lora.yaml using real-prose + sparse v3 corpus.
+# Launch (1x H200 / B200 / RTX 6000 PRO):
+#   halo launch sft ontology_etl/configs/sft-ministral3-8b-v3-lora.yaml -n 1 -- --report_to=none
+
+# --- Model ---
+model_name_or_path: mistralai/Ministral-3-8B-Instruct-2512-BF16
+use_liger_kernel: false
+
+# --- Dataset ---
+dataset:
+  - Glisu/sovereign-ontology-etl-v3
+  - HuggingFaceH4/ultrachat_200k@train_sft
+dataset_ratio:
+  - 1.0
+  - 0.00035
+conversation_field: messages
+
+# --- LoRA ---
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Training ---
+seed: 42
+per_device_train_batch_size: 2
+per_device_eval_batch_size: 2
+num_train_epochs: 3.0
+gradient_accumulation_steps: 4        # effective batch = 8 on 1 GPU
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+
+# --- Sequence Length & Packing ---
+max_length: 8192
+packing: false
+
+# --- Output ---
+output_dir: /outputs/checkpoints/sft-ministral3-8b-v3
+eval_strategy: epoch
+save_strategy: epoch
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 5
+logging_first_step: true
+report_to: none
+
+# --- Data ---
+dataloader_num_workers: 4
+
+# --- Tokens & Chat Template ---
+assistant_message_template: "[/INST]"

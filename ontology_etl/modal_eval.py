@@ -23,6 +23,10 @@ from typing import Any, Iterator
 import modal
 
 BASE_MODEL_ID = "mistralai/Ministral-3-8B-Instruct-2512-BF16"
+MUSE_GLIMMER_MODEL_ID = "meta-models/Muse-Glimmer-30B"
+MUSE_GLIMMER_REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
+MUSE_GLIMMER_CHAT_TEMPLATE = "/opt/halo/muse-glimmer-reasoning-effort.jinja"
+_REPO_ROOT = Path(__file__).resolve().parent.parent
 
 app = modal.App("halo-ontology-eval")
 
@@ -49,30 +53,136 @@ _base_image = (
     )
 )
 
-image = _base_image.add_local_python_source("ontology_etl")
-general_image = _base_image.pip_install("datasets").add_local_python_source("ontology_etl")
+
+def _with_local_assets(img: modal.Image) -> modal.Image:
+    return img.add_local_file(
+        _REPO_ROOT / "jinja-templates" / "muse-glimmer" / "muse-glimmer-reasoning-effort.jinja",
+        MUSE_GLIMMER_CHAT_TEMPLATE,
+        copy=True,
+    ).add_local_python_source("ontology_etl")
+
+
+image = _with_local_assets(_base_image)
+general_image = _with_local_assets(_base_image.pip_install("datasets"))
 
 volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 
 
-def _resolve_model_source(model_subdir: str) -> tuple[str, str]:
-    """Resolve base Hugging Face model ID or merged/checkpoint subdir on /mnt/halo."""
+def _resolve_adapter_dir(adapter_root: Path) -> Path:
+    if (adapter_root / "adapter_config.json").exists():
+        return adapter_root
+    candidates: list[tuple[int, Path]] = []
+    if adapter_root.exists():
+        for child in adapter_root.iterdir():
+            if child.is_dir() and child.name.startswith("checkpoint-") and (child / "adapter_config.json").exists():
+                suffix = child.name.removeprefix("checkpoint-")
+                step = int(suffix) if suffix.isdigit() else -1
+                candidates.append((step, child))
+    if not candidates:
+        raise FileNotFoundError(f"No adapter_config.json found in {adapter_root} or its checkpoint-* subdirs")
+    candidates.sort(key=lambda item: item[0])
+    return candidates[-1][1]
+
+
+def _resolve_model_source(
+    model_subdir: str,
+    model_family: str = "ministral3",
+    lora_subdir: str = "",
+) -> tuple[str, str, str]:
+    """Resolve (model_source, served_model, lora_path) from Volume /mnt/halo or HF Hub."""
+    family = model_family.strip().lower()
+    if family not in {"ministral3", "muse_glimmer"}:
+        raise ValueError(f"Unsupported model_family {model_family!r}")
+
     subdir = model_subdir.strip()
+    lora = lora_subdir.strip()
+    default_base = MUSE_GLIMMER_MODEL_ID if family == "muse_glimmer" else BASE_MODEL_ID
+
+    if lora:
+        lora_dir = _resolve_adapter_dir(Path(f"/mnt/halo/checkpoints/{lora}"))
+        if not subdir:
+            return default_base, lora, str(lora_dir)
+        merged_candidate = Path(f"/mnt/halo/merged/{subdir}")
+        if merged_candidate.exists():
+            return str(merged_candidate), lora, str(lora_dir)
+        raise FileNotFoundError(f"Base merged dir {merged_candidate} does not exist")
+
     if not subdir:
-        return BASE_MODEL_ID, BASE_MODEL_ID
+        return default_base, default_base, ""
     merged_candidate = Path(f"/mnt/halo/merged/{subdir}")
     ckpt_candidate = Path(f"/mnt/halo/checkpoints/{subdir}")
     if merged_candidate.exists():
-        return str(merged_candidate), subdir
+        return str(merged_candidate), subdir, ""
     if ckpt_candidate.exists():
-        return str(ckpt_candidate), subdir
+        return str(ckpt_candidate), subdir, ""
     raise FileNotFoundError(
         f"Neither {merged_candidate} nor {ckpt_candidate} exists on Volume halo-runs"
     )
 
 
+def build_vllm_serve_cmd(
+    model_source: str,
+    served_model: str,
+    *,
+    model_family: str = "ministral3",
+    model_revision: str = "",
+    lora_path: str = "",
+    max_model_len: int = 12288,
+) -> list[str]:
+    """Construct the vllm serve CLI argument list for Ministral-3 or Muse-Glimmer."""
+    family = model_family.strip().lower()
+    base_served = f"{served_model}__base" if lora_path.strip() else served_model
+    cmd = [
+        "vllm",
+        "serve",
+        model_source,
+        "--served-model-name",
+        base_served,
+        "--port",
+        "8000",
+        "--dtype",
+        "auto",
+        "--max-model-len",
+        str(int(max_model_len)),
+        "--enable-prefix-caching",
+    ]
+    rev = model_revision.strip()
+    if not rev and family == "muse_glimmer" and "/" in model_source and not model_source.startswith("/"):
+        rev = MUSE_GLIMMER_REVISION
+    if rev:
+        cmd.extend(["--revision", rev])
+    if family == "muse_glimmer":
+        cmd.extend(
+            [
+                "--chat-template",
+                MUSE_GLIMMER_CHAT_TEMPLATE,
+                "--reasoning-parser",
+                "muse_glimmer",
+            ]
+        )
+    if lora_path.strip():
+        cmd.extend(
+            [
+                "--enable-lora",
+                "--max-lora-rank",
+                "64",
+                "--lora-modules",
+                f"{served_model}={lora_path.strip()}",
+            ]
+        )
+    return cmd
+
+
 @contextmanager
-def _running_vllm_server(model_source: str, served_model: str, log_path: Path) -> Iterator[None]:
+def _running_vllm_server(
+    model_source: str,
+    served_model: str,
+    log_path: Path,
+    *,
+    model_family: str = "ministral3",
+    model_revision: str = "",
+    lora_path: str = "",
+) -> Iterator[None]:
     """Start local vllm serve, wait until healthy, and terminate cleanly on exit."""
     import subprocess
     import time
@@ -80,20 +190,13 @@ def _running_vllm_server(model_source: str, served_model: str, log_path: Path) -
     import urllib.request
 
     log_handle = log_path.open("w")
-    cmd = [
-        "vllm",
-        "serve",
+    cmd = build_vllm_serve_cmd(
         model_source,
-        "--served-model-name",
         served_model,
-        "--port",
-        "8000",
-        "--dtype",
-        "auto",
-        "--max-model-len",
-        "12288",
-        "--enable-prefix-caching",
-    ]
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_path=lora_path,
+    )
     proc = subprocess.Popen(cmd, stdout=log_handle, stderr=subprocess.STDOUT)
     try:
         ready = False
@@ -136,24 +239,20 @@ def _query_nvidia_smi() -> str:
     return proc.stdout.strip()
 
 
-@app.function(
-    image=image,
-    gpu="H100",
-    volumes={"/mnt/halo": volume},
-    secrets=[modal.Secret.from_name("huggingface-secret")],
-    timeout=2 * 3600,
-)
-def run_vllm_eval(
+def _execute_vllm_eval(
     episodes_jsonl_text: str,
     run_name: str,
     model_subdir: str = "",
+    model_family: str = "ministral3",
+    model_revision: str = "",
+    lora_subdir: str = "",
     seeds_csv: str = "42,43,44",
     workers: int = 8,
     max_tokens: int = 4096,
     temperature: float = 0.0,
     limit: int | None = None,
 ) -> dict[str, Any]:
-    """Serve base or merged checkpoint via Halo's pinned vLLM image and score all seeds."""
+    """Shared implementation for H100 and H200 vLLM ETL evaluations."""
     from ontology_etl.eval_vllm import aggregate_across_seeds, evaluate_seed, load_episodes
 
     for subdir in ("hf", "tmp", "evals"):
@@ -163,9 +262,18 @@ def run_vllm_eval(
     episodes_path.write_text(episodes_jsonl_text)
     episodes = load_episodes(episodes_path, limit=limit)
     seeds = [int(item.strip()) for item in seeds_csv.split(",") if item.strip()]
-    model_source, served_model = _resolve_model_source(model_subdir)
+    model_source, served_model, lora_path = _resolve_model_source(
+        model_subdir, model_family=model_family, lora_subdir=lora_subdir
+    )
 
-    with _running_vllm_server(model_source, served_model, Path(f"/tmp/vllm_{run_name}.log")):
+    with _running_vllm_server(
+        model_source,
+        served_model,
+        Path(f"/tmp/vllm_{run_name}.log"),
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_path=lora_path,
+    ):
         gpu_after_load = _query_nvidia_smi()
         out_dir = Path(f"/mnt/halo/evals/{run_name}")
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -190,8 +298,10 @@ def run_vllm_eval(
         gpu_after_eval = _query_nvidia_smi()
         summary: dict[str, Any] = {
             "run_name": run_name,
+            "model_family": model_family,
             "model": served_model,
             "model_source": model_source,
+            "lora_path": lora_path,
             "num_episodes": len(episodes),
             "seeds": seeds,
             "gpu_after_load": gpu_after_load,
@@ -205,15 +315,83 @@ def run_vllm_eval(
 
 
 @app.function(
-    image=general_image,
+    image=image,
     gpu="H100",
     volumes={"/mnt/halo": volume},
     secrets=[modal.Secret.from_name("huggingface-secret")],
     timeout=2 * 3600,
 )
-def run_general_eval(
+def run_vllm_eval(
+    episodes_jsonl_text: str,
     run_name: str,
     model_subdir: str = "",
+    model_family: str = "ministral3",
+    model_revision: str = "",
+    lora_subdir: str = "",
+    seeds_csv: str = "42,43,44",
+    workers: int = 8,
+    max_tokens: int = 4096,
+    temperature: float = 0.0,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """Serve on H100 via Halo's pinned vLLM image and score all seeds."""
+    return _execute_vllm_eval(
+        episodes_jsonl_text=episodes_jsonl_text,
+        run_name=run_name,
+        model_subdir=model_subdir,
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_subdir=lora_subdir,
+        seeds_csv=seeds_csv,
+        workers=workers,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        limit=limit,
+    )
+
+
+@app.function(
+    image=image,
+    gpu="H200",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=2 * 3600,
+)
+def run_vllm_eval_h200(
+    episodes_jsonl_text: str,
+    run_name: str,
+    model_subdir: str = "",
+    model_family: str = "muse_glimmer",
+    model_revision: str = "",
+    lora_subdir: str = "",
+    seeds_csv: str = "42,43,44",
+    workers: int = 8,
+    max_tokens: int = 4096,
+    temperature: float = 0.0,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """Serve 30B checkpoints on H200 (141 GB VRAM) via vLLM and score all seeds."""
+    return _execute_vllm_eval(
+        episodes_jsonl_text=episodes_jsonl_text,
+        run_name=run_name,
+        model_subdir=model_subdir,
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_subdir=lora_subdir,
+        seeds_csv=seeds_csv,
+        workers=workers,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        limit=limit,
+    )
+
+
+def _execute_general_eval(
+    run_name: str,
+    model_subdir: str = "",
+    model_family: str = "ministral3",
+    model_revision: str = "",
+    lora_subdir: str = "",
     gsm8k_limit: int = 100,
     mmlu_per_category: int = 10,
     workers: int = 16,
@@ -221,19 +399,28 @@ def run_general_eval(
     temperature: float = 0.0,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Serve base or merged checkpoint on vLLM and evaluate GSM8K + MMLU-Pro retention."""
+    """Shared implementation for H100 and H200 GSM8K + MMLU-Pro retention eval."""
     from ontology_etl.eval_general import evaluate_general_benchmarks, load_hf_general_slices
 
     for subdir in ("hf", "tmp", "evals"):
         (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
 
-    model_source, served_model = _resolve_model_source(model_subdir)
+    model_source, served_model, lora_path = _resolve_model_source(
+        model_subdir, model_family=model_family, lora_subdir=lora_subdir
+    )
     gsm_rows, mmlu_rows = load_hf_general_slices(
         gsm8k_limit=gsm8k_limit,
         mmlu_per_category=mmlu_per_category,
     )
 
-    with _running_vllm_server(model_source, served_model, Path(f"/tmp/vllm_{run_name}.log")):
+    with _running_vllm_server(
+        model_source,
+        served_model,
+        Path(f"/tmp/vllm_{run_name}.log"),
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_path=lora_path,
+    ):
         gpu_after_load = _query_nvidia_smi()
         summary, gsm_records, mmlu_records = evaluate_general_benchmarks(
             base_url="http://127.0.0.1:8000/v1",
@@ -251,7 +438,9 @@ def run_general_eval(
         summary.update(
             {
                 "run_name": run_name,
+                "model_family": model_family,
                 "model_source": model_source,
+                "lora_path": lora_path,
                 "gpu_after_load": gpu_after_load,
                 "gpu_after_eval": gpu_after_eval,
             }
@@ -270,23 +459,91 @@ def run_general_eval(
 
 
 @app.function(
-    image=image,
+    image=general_image,
     gpu="H100",
     volumes={"/mnt/halo": volume},
     secrets=[modal.Secret.from_name("huggingface-secret")],
-    timeout=3600,
+    timeout=2 * 3600,
 )
-def run_external_generate(
+def run_general_eval(
+    run_name: str,
+    model_subdir: str = "",
+    model_family: str = "ministral3",
+    model_revision: str = "",
+    lora_subdir: str = "",
+    gsm8k_limit: int = 100,
+    mmlu_per_category: int = 10,
+    workers: int = 16,
+    max_tokens: int = 1024,
+    temperature: float = 0.0,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Serve on H100 and evaluate GSM8K + MMLU-Pro retention."""
+    return _execute_general_eval(
+        run_name=run_name,
+        model_subdir=model_subdir,
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_subdir=lora_subdir,
+        gsm8k_limit=gsm8k_limit,
+        mmlu_per_category=mmlu_per_category,
+        workers=workers,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        seed=seed,
+    )
+
+
+@app.function(
+    image=general_image,
+    gpu="H200",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=2 * 3600,
+)
+def run_general_eval_h200(
+    run_name: str,
+    model_subdir: str = "",
+    model_family: str = "muse_glimmer",
+    model_revision: str = "",
+    lora_subdir: str = "",
+    gsm8k_limit: int = 100,
+    mmlu_per_category: int = 10,
+    workers: int = 16,
+    max_tokens: int = 2048,
+    temperature: float = 0.0,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Serve 30B checkpoint on H200 and evaluate GSM8K + MMLU-Pro retention."""
+    return _execute_general_eval(
+        run_name=run_name,
+        model_subdir=model_subdir,
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_subdir=lora_subdir,
+        gsm8k_limit=gsm8k_limit,
+        mmlu_per_category=mmlu_per_category,
+        workers=workers,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        seed=seed,
+    )
+
+
+def _execute_external_generate(
     episodes_jsonl_text: str,
     run_name: str,
     model_subdir: str = "",
+    model_family: str = "ministral3",
+    model_revision: str = "",
+    lora_subdir: str = "",
     workers: int = 8,
     max_tokens: int = 4096,
     temperature: float = 0.0,
     seed: int = 42,
     limit: int | None = None,
 ) -> dict[str, Any]:
-    """Generate and deterministically score predictions on gold-free real-prose external episodes."""
+    """Shared implementation for H100 and H200 real-prose external transfer generation."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
     from ontology_etl.eval_vllm import call_chat_completion
@@ -303,10 +560,19 @@ def run_external_generate(
     episodes_path = Path("/tmp/external_episodes.jsonl")
     episodes_path.write_text(episodes_jsonl_text)
     episodes = load_external_episodes(episodes_path, limit=limit)
-    model_source, served_model = _resolve_model_source(model_subdir)
+    model_source, served_model, lora_path = _resolve_model_source(
+        model_subdir, model_family=model_family, lora_subdir=lora_subdir
+    )
 
     records_by_id: dict[str, dict[str, Any]] = {}
-    with _running_vllm_server(model_source, served_model, Path(f"/tmp/vllm_ext_{run_name}.log")):
+    with _running_vllm_server(
+        model_source,
+        served_model,
+        Path(f"/tmp/vllm_ext_{run_name}.log"),
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_path=lora_path,
+    ):
         gpu_after_load = _query_nvidia_smi()
 
         def _eval_one(ep: Any) -> dict[str, Any]:
@@ -349,8 +615,10 @@ def run_external_generate(
     ordered = [records_by_id[ep.episode_id] for ep in episodes]
     summary: dict[str, Any] = {
         "run_name": run_name,
+        "model_family": model_family,
         "model": served_model,
         "model_source": model_source,
+        "lora_path": lora_path,
         "gpu_after_load": gpu_after_load,
         "gpu_after_eval": gpu_after_eval,
         **aggregate_external_deterministic(ordered),
@@ -363,11 +631,86 @@ def run_external_generate(
     return {"summary": summary, "records": ordered}
 
 
+@app.function(
+    image=image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def run_external_generate(
+    episodes_jsonl_text: str,
+    run_name: str,
+    model_subdir: str = "",
+    model_family: str = "ministral3",
+    model_revision: str = "",
+    lora_subdir: str = "",
+    workers: int = 8,
+    max_tokens: int = 4096,
+    temperature: float = 0.0,
+    seed: int = 42,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """Generate and deterministically score predictions on H100."""
+    return _execute_external_generate(
+        episodes_jsonl_text=episodes_jsonl_text,
+        run_name=run_name,
+        model_subdir=model_subdir,
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_subdir=lora_subdir,
+        workers=workers,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        seed=seed,
+        limit=limit,
+    )
+
+
+@app.function(
+    image=image,
+    gpu="H200",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def run_external_generate_h200(
+    episodes_jsonl_text: str,
+    run_name: str,
+    model_subdir: str = "",
+    model_family: str = "muse_glimmer",
+    model_revision: str = "",
+    lora_subdir: str = "",
+    workers: int = 8,
+    max_tokens: int = 4096,
+    temperature: float = 0.0,
+    seed: int = 42,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """Generate and deterministically score 30B predictions on H200 (141 GB VRAM)."""
+    return _execute_external_generate(
+        episodes_jsonl_text=episodes_jsonl_text,
+        run_name=run_name,
+        model_subdir=model_subdir,
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_subdir=lora_subdir,
+        workers=workers,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        seed=seed,
+        limit=limit,
+    )
+
+
 @app.local_entrypoint()
 def main(
     run_name: str,
     episodes: str = "data/v1_corpus/eval_unseen_episodes.jsonl",
     model_subdir: str = "",
+    model_family: str = "ministral3",
+    model_revision: str = "",
+    lora_subdir: str = "",
     seeds: str = "42,43,44",
     workers: int = 8,
     max_tokens: int = 4096,
@@ -378,12 +721,19 @@ def main(
     gsm8k_limit: int = 100,
     mmlu_per_category: int = 10,
 ) -> None:
+    family = model_family.strip().lower()
+    use_h200 = family == "muse_glimmer"
+
     if mode == "external":
         ext_seed = int(seeds.split(",")[0].strip()) if seeds.strip() else 42
-        payload = run_external_generate.remote(
+        fn = run_external_generate_h200 if use_h200 else run_external_generate
+        payload = fn.remote(
             episodes_jsonl_text=Path(episodes).read_text(),
             run_name=run_name,
             model_subdir=model_subdir,
+            model_family=family,
+            model_revision=model_revision,
+            lora_subdir=lora_subdir,
             workers=workers,
             max_tokens=max_tokens,
             temperature=temperature,
@@ -404,11 +754,15 @@ def main(
     if mode == "general":
         from ontology_etl.eval_general import format_general_summary_table
 
-        general_max_tokens = 1024 if max_tokens == 4096 else max_tokens
+        general_max_tokens = (2048 if use_h200 else 1024) if max_tokens == 4096 else max_tokens
         general_seed = int(seeds.split(",")[0].strip()) if seeds.strip() else 42
-        summary = run_general_eval.remote(
+        fn = run_general_eval_h200 if use_h200 else run_general_eval
+        summary = fn.remote(
             run_name=run_name,
             model_subdir=model_subdir,
+            model_family=family,
+            model_revision=model_revision,
+            lora_subdir=lora_subdir,
             gsm8k_limit=gsm8k_limit,
             mmlu_per_category=mmlu_per_category,
             workers=workers,
@@ -426,16 +780,20 @@ def main(
         return
 
     if mode != "etl":
-        raise ValueError(f"Unsupported mode {mode!r}; expected 'etl' or 'general'")
+        raise ValueError(f"Unsupported mode {mode!r}; expected 'etl', 'general', or 'external'")
 
     from ontology_etl.eval_vllm import format_summary_table
 
     episodes_path = Path(episodes)
     episodes_text = episodes_path.read_text()
-    summary = run_vllm_eval.remote(
+    fn = run_vllm_eval_h200 if use_h200 else run_vllm_eval
+    summary = fn.remote(
         episodes_jsonl_text=episodes_text,
         run_name=run_name,
         model_subdir=model_subdir,
+        model_family=family,
+        model_revision=model_revision,
+        lora_subdir=lora_subdir,
         seeds_csv=seeds,
         workers=workers,
         max_tokens=max_tokens,
