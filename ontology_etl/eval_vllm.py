@@ -70,6 +70,19 @@ def _percentile(sorted_values: list[float], pct: float) -> float:
     return sorted_values[idx]
 
 
+def load_api_key(env_var: str, env_file: Path | None = None) -> str:
+    """Read an API key from the environment first, then an optional local .env file."""
+    key = os.environ.get(env_var, "").strip()
+    if key:
+        return key
+    if env_file is not None and env_file.exists():
+        prefix = f"{env_var}="
+        for line in env_file.read_text().splitlines():
+            if line.startswith(prefix):
+                return line.partition("=")[2].strip().strip("\"'")
+    return ""
+
+
 def call_chat_completion(
     messages: list[dict[str, str]],
     *,
@@ -79,24 +92,27 @@ def call_chat_completion(
     max_tokens: int,
     temperature: float,
     seed: int,
+    reasoning_effort: str | None = None,
     timeout: int = 180,
 ) -> tuple[str, int, int, float]:
     """Call OpenAI-compatible /chat/completions and return (content, prompt_tokens, completion_tokens, latency_s)."""
     url = base_url.rstrip("/") + "/chat/completions"
-    payload = {
+    payload: dict[str, Any] = {
         "model": model,
         "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
         "seed": seed,
     }
+    if reasoning_effort:
+        payload["reasoning_effort"] = reasoning_effort
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
 
     last_err: Exception | None = None
     delay = 1.5
-    for attempt in range(3):
+    for attempt in range(5):
         t0 = time.perf_counter()
         req = urllib.request.Request(
             url,
@@ -118,9 +134,9 @@ def call_chat_completion(
             last_err = exc
             if isinstance(exc, urllib.error.HTTPError) and exc.code in {400, 401, 403, 404}:
                 raise
-            if attempt < 2:
-                time.sleep(delay)
-                delay *= 2.0
+            if attempt < 4:
+                time.sleep(min(delay, 30.0))
+                delay = min(delay * 2.0, 30.0)
     raise RuntimeError(f"Request failed after retries: {last_err}") from last_err
 
 
@@ -150,6 +166,8 @@ def aggregate_seed_records(records: list[dict[str, Any]], *, wall_seconds: float
             "completion_tok_per_sec": (total_completion_tokens / wall_seconds) if wall_seconds > 0 else 0.0,
             "avg_prompt_tokens": (sum(prompt_tokens) / n) if n else 0.0,
             "avg_completion_tokens": (total_completion_tokens / n) if n else 0.0,
+            "total_prompt_tokens": sum(prompt_tokens),
+            "total_completion_tokens": total_completion_tokens,
         },
     }
 
@@ -195,21 +213,24 @@ def evaluate_seed(
     workers: int,
     max_tokens: int,
     temperature: float,
+    reasoning_effort: str | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Run one full evaluation pass across episodes for a given seed."""
 
     def _run_one(idx: int, episode: RenderedEpisode) -> tuple[int, dict[str, Any]]:
         messages = build_extraction_messages(episode.org_chart, episode.artifacts)
         try:
-            raw_text, p_toks, c_toks, lat = call_chat_completion(
-                messages,
-                base_url=base_url,
-                api_key=api_key,
-                model=model,
-                max_tokens=max_tokens,
-                temperature=temperature,
-                seed=seed,
-            )
+            call_kwargs: dict[str, Any] = {
+                "base_url": base_url,
+                "api_key": api_key,
+                "model": model,
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+                "seed": seed,
+            }
+            if reasoning_effort is not None:
+                call_kwargs["reasoning_effort"] = reasoning_effort
+            raw_text, p_toks, c_toks, lat = call_chat_completion(messages, **call_kwargs)
             verification: VerificationResult = verify_episode(raw_text, episode)
             error = None
         except Exception as exc:  # noqa: BLE001
@@ -277,7 +298,9 @@ def main() -> None:
     parser.add_argument("--episodes", type=Path, required=True)
     parser.add_argument("--base-url", default=os.environ.get("VLLM_SERVER_URL", ""))
     parser.add_argument("--api-key-env", default="VLLM_API_KEY")
+    parser.add_argument("--env-file", type=Path, default=Path(".env"))
     parser.add_argument("--model", required=True)
+    parser.add_argument("--reasoning-effort", default=None)
     parser.add_argument("--seeds", default="42,43,44")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--max-tokens", type=int, default=4096)
@@ -289,7 +312,7 @@ def main() -> None:
     if not args.base_url:
         raise ValueError("Provide --base-url or set VLLM_SERVER_URL")
 
-    api_key = os.environ.get(args.api_key_env, "").strip()
+    api_key = load_api_key(args.api_key_env, args.env_file)
     seeds = [int(item.strip()) for item in args.seeds.split(",") if item.strip()]
     episodes = load_episodes(args.episodes, limit=args.limit)
 
@@ -305,6 +328,7 @@ def main() -> None:
             workers=args.workers,
             max_tokens=args.max_tokens,
             temperature=args.temperature,
+            reasoning_effort=args.reasoning_effort,
         )
         seed_summaries[seed] = seed_summary
         (args.output_dir / f"predictions_seed_{seed}.jsonl").write_text(

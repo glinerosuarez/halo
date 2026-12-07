@@ -786,3 +786,122 @@ def test_resolve_adapter_dir_picks_latest_checkpoint(tmp_path) -> None:
     (run_dir / "checkpoint-177").mkdir(parents=True)
     (run_dir / "checkpoint-177" / "adapter_config.json").write_text("{}")
     assert modal_train.resolve_adapter_dir(run_dir) == run_dir / "checkpoint-177"
+
+
+def test_eval_vllm_load_api_key_and_reasoning_effort(tmp_path, monkeypatch) -> None:
+    """load_api_key prefers env over .env; call_chat_completion only sends reasoning_effort when set."""
+    import io
+    import json as _json
+    import urllib.request
+
+    import ontology_etl.eval_vllm as eval_vllm
+
+    env_file = tmp_path / ".env"
+    env_file.write_text('NEBIUS_API_KEY="file-secret-123"\nOTHER=1\n')
+    monkeypatch.delenv("NEBIUS_API_KEY", raising=False)
+    assert eval_vllm.load_api_key("NEBIUS_API_KEY", env_file) == "file-secret-123"
+    assert eval_vllm.load_api_key("MISSING_KEY", env_file) == ""
+
+    monkeypatch.setenv("NEBIUS_API_KEY", "env-secret-456")
+    assert eval_vllm.load_api_key("NEBIUS_API_KEY", env_file) == "env-secret-456"
+
+    seen_payloads: list[dict] = []
+
+    def _fake_urlopen(req, timeout=180):
+        seen_payloads.append(_json.loads(req.data.decode()))
+        return io.BytesIO(
+            _json.dumps(
+                {
+                    "choices": [{"message": {"content": "ok"}}],
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 2},
+                }
+            ).encode()
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    eval_vllm.call_chat_completion(
+        [{"role": "user", "content": "hi"}],
+        base_url="http://localhost:8000/v1",
+        api_key="",
+        model="m",
+        max_tokens=16,
+        temperature=0.0,
+        seed=42,
+    )
+    eval_vllm.call_chat_completion(
+        [{"role": "user", "content": "hi"}],
+        base_url="https://api.tokenfactory.nebius.com/v1",
+        api_key="env-secret-456",
+        model="deepseek-ai/DeepSeek-V4-Pro-0813",
+        max_tokens=16,
+        temperature=0.0,
+        seed=42,
+        reasoning_effort="none",
+    )
+    assert "reasoning_effort" not in seen_payloads[0]
+    assert seen_payloads[1]["reasoning_effort"] == "none"
+
+
+def test_eval_general_parsers_graders_and_aggregation(monkeypatch) -> None:
+    """GSM8K, MMLU-Pro, stratified sampling, leak detector, and aggregation behave deterministically."""
+    import ontology_etl.eval_general as eval_general
+    import ontology_etl.modal_eval as modal_eval
+
+    assert hasattr(modal_eval, "run_general_eval")
+    assert eval_general.parse_gsm8k_gold("Work step\n#### $1,200.00") == "1200"
+    assert eval_general.extract_gsm8k_prediction("Steps... \\boxed{$1,200.0}") == "1200"
+    assert eval_general.extract_gsm8k_prediction("Compute 3+4=7.\nFinal Answer: **42.50**") == "42.5"
+    assert eval_general.extract_gsm8k_prediction("Therefore #### -18") == "-18"
+    assert eval_general.extract_gsm8k_prediction("We get 15 apples in total.") == "15"
+    ok, pred, gold = eval_general.grade_gsm8k("Answer is \\boxed{42.00}", "#### 42")
+    assert ok and pred == "42" and gold == "42"
+
+    assert eval_general.extract_mc_letter("Final Answer: G") == "G"
+    assert eval_general.extract_mc_letter("The answer is (j)") == "J"
+    assert eval_general.extract_mc_letter("Although the answer is a tie, let us think") is None
+    mc_ok, mc_pred = eval_general.grade_mc_answer("Choice C fits best.\nFinal Answer: C", "C")
+    assert mc_ok and mc_pred == "C"
+    mc_idx_ok, _ = eval_general.grade_mc_answer("(B)", 1)
+    assert mc_idx_ok
+
+    assert eval_general.detect_json_schema_leak('{"reasoning": "x", "graph": {"entities": [], "facts": []}}')
+    assert eval_general.detect_json_schema_leak('```json\n{"a": 1}\n```')
+    assert not eval_general.detect_json_schema_leak("Step 1: 2 + 2 = 4\nFinal Answer: 4")
+
+    rows = [
+        {"category": "physics", "question_id": 1},
+        {"category": "math", "question_id": 2},
+        {"category": "math", "question_id": 3},
+        {"category": "math", "question_id": 4},
+        {"category": "physics", "question_id": 5},
+    ]
+    sampled = eval_general.stratified_sample_mmlu_pro(rows, per_category=2)
+    assert [r["question_id"] for r in sampled] == [2, 3, 1, 5]
+
+    def _fake_chat(messages, **_kwargs):
+        user_msg = messages[-1]["content"]
+        if "2 + 3" in user_msg:
+            return "2 + 3 = 5.\nFinal Answer: 5", 20, 8, 0.2
+        if "Largest planet" in user_msg:
+            return '{"entities": [], "facts": []}', 30, 10, 0.3
+        return "Reasoning...\nFinal Answer: B", 25, 6, 0.1
+
+    monkeypatch.setattr(eval_general, "call_chat_completion", _fake_chat)
+    summary, gsm_recs, mmlu_recs = eval_general.evaluate_general_benchmarks(
+        base_url="http://localhost:8000/v1",
+        api_key="",
+        model="test-model",
+        gsm8k_rows=[{"question": "What is 2 + 3?", "answer": "#### 5"}],
+        mmlu_pro_rows=[
+            {"question_id": 1, "category": "astronomy", "question": "Largest planet?", "options": ["Mars", "Jupiter"], "answer": "B"},
+            {"question_id": 2, "category": "math", "question": "1+1?", "options": ["1", "2"], "answer": "B"},
+        ],
+        workers=2,
+    )
+    assert summary["gsm8k"]["accuracy"] == 1.0
+    assert summary["gsm8k"]["json_leak_rate"] == 0.0
+    assert summary["mmlu_pro"]["accuracy"] == 0.5
+    assert summary["mmlu_pro"]["json_leak_rate"] == 0.5
+    assert summary["mmlu_pro"]["per_category"]["astronomy"]["accuracy"] == 0.0
+    assert summary["mmlu_pro"]["per_category"]["math"]["accuracy"] == 1.0
+    assert len(gsm_recs) == 1 and len(mmlu_recs) == 2

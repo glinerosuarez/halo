@@ -15,9 +15,10 @@ Examples:
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import modal
 
@@ -25,7 +26,7 @@ BASE_MODEL_ID = "mistralai/Ministral-3-8B-Instruct-2512-BF16"
 
 app = modal.App("halo-ontology-eval")
 
-image = (
+_base_image = (
     modal.Image.from_registry(
         "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0",
         setup_dockerfile_commands=['RUN ln -sf "$(command -v python3)" /usr/local/bin/python'],
@@ -46,10 +47,81 @@ image = (
             "TMPDIR": "/mnt/halo/tmp",
         }
     )
-    .add_local_python_source("ontology_etl")
 )
 
+image = _base_image.add_local_python_source("ontology_etl")
+general_image = _base_image.pip_install("datasets").add_local_python_source("ontology_etl")
+
 volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
+
+
+def _resolve_model_source(model_subdir: str) -> tuple[str, str]:
+    """Resolve base Hugging Face model ID or merged/checkpoint subdir on /mnt/halo."""
+    subdir = model_subdir.strip()
+    if not subdir:
+        return BASE_MODEL_ID, BASE_MODEL_ID
+    merged_candidate = Path(f"/mnt/halo/merged/{subdir}")
+    ckpt_candidate = Path(f"/mnt/halo/checkpoints/{subdir}")
+    if merged_candidate.exists():
+        return str(merged_candidate), subdir
+    if ckpt_candidate.exists():
+        return str(ckpt_candidate), subdir
+    raise FileNotFoundError(
+        f"Neither {merged_candidate} nor {ckpt_candidate} exists on Volume halo-runs"
+    )
+
+
+@contextmanager
+def _running_vllm_server(model_source: str, served_model: str, log_path: Path) -> Iterator[None]:
+    """Start local vllm serve, wait until healthy, and terminate cleanly on exit."""
+    import subprocess
+    import time
+    import urllib.error
+    import urllib.request
+
+    log_handle = log_path.open("w")
+    cmd = [
+        "vllm",
+        "serve",
+        model_source,
+        "--served-model-name",
+        served_model,
+        "--port",
+        "8000",
+        "--dtype",
+        "auto",
+        "--max-model-len",
+        "12288",
+        "--enable-prefix-caching",
+    ]
+    proc = subprocess.Popen(cmd, stdout=log_handle, stderr=subprocess.STDOUT)
+    try:
+        ready = False
+        deadline = time.monotonic() + 600.0
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                log_handle.flush()
+                tail = log_path.read_text()[-4000:]
+                raise RuntimeError(f"vllm serve exited early ({proc.returncode}):\n{tail}")
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:8000/v1/models", timeout=5) as resp:
+                    if resp.status == 200:
+                        ready = True
+                        break
+            except (urllib.error.URLError, TimeoutError):
+                time.sleep(3.0)
+        if not ready:
+            log_handle.flush()
+            tail = log_path.read_text()[-4000:]
+            raise TimeoutError(f"Timed out waiting for vllm serve:\n{tail}")
+        yield
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        log_handle.close()
 
 
 def _query_nvidia_smi() -> str:
@@ -82,11 +154,6 @@ def run_vllm_eval(
     limit: int | None = None,
 ) -> dict[str, Any]:
     """Serve base or merged checkpoint via Halo's pinned vLLM image and score all seeds."""
-    import subprocess
-    import time
-    import urllib.error
-    import urllib.request
-
     from ontology_etl.eval_vllm import aggregate_across_seeds, evaluate_seed, load_episodes
 
     for subdir in ("hf", "tmp", "evals"):
@@ -96,60 +163,9 @@ def run_vllm_eval(
     episodes_path.write_text(episodes_jsonl_text)
     episodes = load_episodes(episodes_path, limit=limit)
     seeds = [int(item.strip()) for item in seeds_csv.split(",") if item.strip()]
+    model_source, served_model = _resolve_model_source(model_subdir)
 
-    model_source = BASE_MODEL_ID
-    served_model = BASE_MODEL_ID
-    if model_subdir.strip():
-        merged_candidate = Path(f"/mnt/halo/merged/{model_subdir.strip()}")
-        ckpt_candidate = Path(f"/mnt/halo/checkpoints/{model_subdir.strip()}")
-        if merged_candidate.exists():
-            model_source = str(merged_candidate)
-        elif ckpt_candidate.exists():
-            model_source = str(ckpt_candidate)
-        else:
-            raise FileNotFoundError(
-                f"Neither {merged_candidate} nor {ckpt_candidate} exists on Volume halo-runs"
-            )
-        served_model = model_subdir.strip()
-
-    vllm_log = Path(f"/tmp/vllm_{run_name}.log")
-    log_handle = vllm_log.open("w")
-    cmd = [
-        "vllm",
-        "serve",
-        model_source,
-        "--served-model-name",
-        served_model,
-        "--port",
-        "8000",
-        "--dtype",
-        "auto",
-        "--max-model-len",
-        "12288",
-        "--enable-prefix-caching",
-    ]
-    proc = subprocess.Popen(cmd, stdout=log_handle, stderr=subprocess.STDOUT)
-
-    try:
-        ready = False
-        deadline = time.monotonic() + 600.0
-        while time.monotonic() < deadline:
-            if proc.poll() is not None:
-                log_handle.flush()
-                tail = vllm_log.read_text()[-4000:]
-                raise RuntimeError(f"vllm serve exited early ({proc.returncode}):\n{tail}")
-            try:
-                with urllib.request.urlopen("http://127.0.0.1:8000/v1/models", timeout=5) as resp:
-                    if resp.status == 200:
-                        ready = True
-                        break
-            except (urllib.error.URLError, TimeoutError):
-                time.sleep(3.0)
-        if not ready:
-            log_handle.flush()
-            tail = vllm_log.read_text()[-4000:]
-            raise TimeoutError(f"Timed out waiting for vllm serve:\n{tail}")
-
+    with _running_vllm_server(model_source, served_model, Path(f"/tmp/vllm_{run_name}.log")):
         gpu_after_load = _query_nvidia_smi()
         out_dir = Path(f"/mnt/halo/evals/{run_name}")
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -186,13 +202,71 @@ def run_vllm_eval(
         (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         volume.commit()
         return summary
-    finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=20)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-        log_handle.close()
+
+
+@app.function(
+    image=general_image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=2 * 3600,
+)
+def run_general_eval(
+    run_name: str,
+    model_subdir: str = "",
+    gsm8k_limit: int = 100,
+    mmlu_per_category: int = 10,
+    workers: int = 16,
+    max_tokens: int = 1024,
+    temperature: float = 0.0,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Serve base or merged checkpoint on vLLM and evaluate GSM8K + MMLU-Pro retention."""
+    from ontology_etl.eval_general import evaluate_general_benchmarks, load_hf_general_slices
+
+    for subdir in ("hf", "tmp", "evals"):
+        (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
+
+    model_source, served_model = _resolve_model_source(model_subdir)
+    gsm_rows, mmlu_rows = load_hf_general_slices(
+        gsm8k_limit=gsm8k_limit,
+        mmlu_per_category=mmlu_per_category,
+    )
+
+    with _running_vllm_server(model_source, served_model, Path(f"/tmp/vllm_{run_name}.log")):
+        gpu_after_load = _query_nvidia_smi()
+        summary, gsm_records, mmlu_records = evaluate_general_benchmarks(
+            base_url="http://127.0.0.1:8000/v1",
+            api_key="",
+            model=served_model,
+            gsm8k_rows=gsm_rows,
+            mmlu_pro_rows=mmlu_rows,
+            workers=workers,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            seed=seed,
+        )
+        gpu_after_eval = _query_nvidia_smi()
+
+        summary.update(
+            {
+                "run_name": run_name,
+                "model_source": model_source,
+                "gpu_after_load": gpu_after_load,
+                "gpu_after_eval": gpu_after_eval,
+            }
+        )
+        out_dir = Path(f"/mnt/halo/evals/{run_name}")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        (out_dir / "predictions_gsm8k.jsonl").write_text(
+            "".join(json.dumps(rec) + "\n" for rec in gsm_records)
+        )
+        (out_dir / "predictions_mmlu_pro.jsonl").write_text(
+            "".join(json.dumps(rec) + "\n" for rec in mmlu_records)
+        )
+        volume.commit()
+        return summary
 
 
 @app.local_entrypoint()
@@ -206,7 +280,37 @@ def main(
     temperature: float = 0.0,
     limit: int = 0,
     output_dir: str = "",
+    mode: str = "etl",
+    gsm8k_limit: int = 100,
+    mmlu_per_category: int = 10,
 ) -> None:
+    if mode == "general":
+        from ontology_etl.eval_general import format_general_summary_table
+
+        general_max_tokens = 1024 if max_tokens == 4096 else max_tokens
+        general_seed = int(seeds.split(",")[0].strip()) if seeds.strip() else 42
+        summary = run_general_eval.remote(
+            run_name=run_name,
+            model_subdir=model_subdir,
+            gsm8k_limit=gsm8k_limit,
+            mmlu_per_category=mmlu_per_category,
+            workers=workers,
+            max_tokens=general_max_tokens,
+            temperature=temperature,
+            seed=general_seed,
+        )
+        local_out = Path(output_dir) if output_dir else Path(f"out/eval_general_{run_name}")
+        local_out.mkdir(parents=True, exist_ok=True)
+        (local_out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        print(f"GPU after load: {summary.get('gpu_after_load')}")
+        print(f"GPU after eval: {summary.get('gpu_after_eval')}")
+        print(format_general_summary_table(summary))
+        print(f"Saved summary to {local_out / 'summary.json'}")
+        return
+
+    if mode != "etl":
+        raise ValueError(f"Unsupported mode {mode!r}; expected 'etl' or 'general'")
+
     from ontology_etl.eval_vllm import format_summary_table
 
     episodes_path = Path(episodes)
