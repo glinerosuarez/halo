@@ -1,9 +1,10 @@
 # Lovable Interactive Demo & Competition Writeup Spec — Sovereign Ontology ETL Worker
 
-Use this specification to build the public **Lovable** interactive writeup + live Baseten workbench (`writeup` + `partner.url` in `competition/submission.yaml`), accessible to anyone without sign-in.
+Use this specification to build the public **Lovable** interactive writeup + dual-provider live ETL workbench (`writeup` + `partner.url` in `competition/submission.yaml`), accessible to anyone without sign-in.
 
 - **Pre-loaded unseen-company samples:** [`specs/sovereign-ontology-etl/demo_samples.json`](demo_samples.json) (`3` unseen episodes across `Biotech`, `Aerospace`, and `InsurTech`)
-- **Baseten serving config:** [`baseten/config.yaml`](../../baseten/config.yaml)
+- **Live SFT v1 Modal Server:** [`ontology_etl/modal_serve.py`](../../ontology_etl/modal_serve.py) (`https://linero--halo-ontology-serve-serve-vllm.us-east.modal.run/v1`)
+- **Baseten Frontier API Integration:** [`baseten/README.md`](../../baseten/README.md) (`https://inference.baseten.co/v1`, `moonshotai/Kimi-K3.1-Pro`)
 
 ---
 
@@ -78,12 +79,18 @@ Include a visible "Transparent Methodology Callout":
 - Highlight that even on convention-independent metrics, 8B SFT v1 outperforms Frontier Zero-Shot by +24.0 pp on ACL tagging (100% vs. 76.0%), +10.7 pp on temporal conflict resolution (100% vs. 89.3%), +33.4 pp on cross-artifact supporting evidence (99.9% vs. 66.5%), and lower median latency (10.50s vs. 16.47s).
 - Also disclose that the 100 unseen-company/unseen-scenario evaluation episodes come from our v17 synthetic benchmark pipeline (rendered with DeepSeek-V4-Pro-0813).
 
-2) General Capability Retention (NVIDIA H100 80GB HBM3, seed 42):
+2) Cross-Generator OOD Stress Test (30 episodes rendered by Baseten Kimi-K3.1-Pro, seed 42):
+- Base Ministral-3-8B (Modal H100): composite_reward -0.9444 | schema_valid 0.0333 | fact_f1 0.0091 | acl_accuracy 0.0333
+- Frontier Kimi-K3.1-Pro (Baseten Model APIs, reasoning_effort="none"): composite_reward 0.2348 | schema_valid 0.9333 (28/30, 2 HTTP 429s) | entity_f1 0.6136 | fact_f1 0.0085 | temporal_accuracy 0.1000 | acl_accuracy 0.1000 | provenance_grounding_rate 0.9333 | p50 11.10s
+- Live SFT v1 sft-ministral3-8b-v1 (Modal L40S @modal.web_server): composite_reward 0.9923 | schema_valid 1.0000 (30/30) | entity_f1 0.9879 | fact_f1 0.9870 | temporal_accuracy 1.0000 | acl_accuracy 1.0000 (0 leaks) | provenance_grounding_rate 0.9967 | evidence_set_accuracy 0.9930 | avg_completion_tokens 1491.6 | p50 42.43s (p95 168.55s includes one cold start)
+- Key takeaway: Even when evaluated on communications rendered by a completely distinct model family (Kimi-K3.1-Pro instead of DeepSeek-V4-Pro-0813), 8B SFT v1 keeps 0.9923 composite reward with 100% ACL and temporal accuracy, ruling out single-renderer overfitting.
+
+3) General Capability Retention (NVIDIA H100 80GB HBM3, seed 42):
 - GSM8K (n = 100, openai/gsm8k:main test): Base 0.9200 (92/100, p50 1.61s) vs. SFT v1 0.9000 (90/100, p50 1.32s), delta -2.0 pp, JSON leak rate 0.0000 (0/100).
 - MMLU-Pro (n = 140, stratified 10 per category × 14 categories): Base 0.4500 (63/140, p50 0.09s) vs. SFT v1 0.4643 (65/140, p50 0.08s), delta +1.43 pp, JSON leak rate 0.0000 (0/140).
 - Show a grouped bar chart or compact grid for the 14 MMLU-Pro categories.
 
-SECTION 3 — LIVE SOVEREIGN ONTOLOGY ETL WORKBENCH
+SECTION 3 — DUAL-PROVIDER LIVE SOVEREIGN ONTOLOGY ETL WORKBENCH
 Pre-load the 3 unseen-company episodes from `src/data/demo_samples.json`:
 1. `ep_eval_unseen_0000` — Veridian Genomics (Biotech · Leadership Transition)
 2. `ep_eval_unseen_0002` — Helios Aero (Aerospace · Regulatory Hold)
@@ -93,10 +100,13 @@ Workbench features:
 - Left pane:
   - Sample selector tabs + "Edit Raw Prompt JSON / Comms" toggle so reviewers can inspect or tweak the org chart, ACL rules, and chronological Slack/email/meeting/call/Confluence artifacts.
   - Artifacts rendered as medium-specific timeline cards (Slack message, Email, Meeting Note, Call Transcript, Document) sorted chronologically with timestamps, sender, recipients, and source_id badge.
-- Controls bar:
-  - Primary CTA button: **"Extract Live via Baseten (L40S)"** — sends `{ system_prompt, user_prompt }` to Lovable Cloud Edge Function `extract-ontology`.
-  - Secondary CTA / Fallback: **"Load Reference / Offline Preview"** — loads the curated episode graph instantly (if the Baseten L40S endpoint is still warming from scale-to-zero or unavailable, display a non-blocking banner showing status and letting users inspect the verified graph or retry).
-  - Display live run telemetry pills when returned by Edge Function: latency (s), prompt tokens, completion tokens, and real-time client-side verifier checks (`schema_valid`, `provenance_grounding_rate` exact verbatim substring check against artifact bodies, `critical_acl_leak_rate`).
+- Controls bar (Dual-Provider Live Mode via `extract-ontology` Edge Function):
+  - Provider mode segmented control:
+    1. **"Extract Live: Sovereign 8B SFT (Modal L40S)"** (`mode: "modal"`)
+    2. **"Compare Side-by-Side: Modal 8B SFT vs. Baseten Kimi-K3.1-Pro"** (`mode: "compare"`)
+    3. **"Extract Live: Cloud Frontier Kimi-K3.1-Pro (Baseten)"** (`mode: "baseten"`)
+  - Secondary CTA / Fallback: **"Load Reference / Offline Preview"** — loads the curated episode graph instantly (if Modal's scale-to-zero L40S container takes ~2 min to cold boot on the first request after idle, show a friendly warmup notice with elapsed seconds and allow switching to Offline Preview or retrying cleanly).
+  - Display live telemetry pills for whichever provider(s) ran: latency (s), prompt tokens, completion tokens, and real-time client-side deterministic verifier badges (`schema_valid`, `provenance_grounding_rate` exact verbatim substring match against artifact bodies, `critical_acl_leak_rate`). In `"compare"` mode, show both Modal 8B SFT and Baseten Kimi-K3.1-Pro side-by-side so judges can immediately inspect Sovereign 8B canonicalization/ACL precision vs. Frontier zero-shot output!
 - Right pane (Interactive Extracted Knowledge Graph):
   - **ACL Role Switcher** (`Public`, `Engineering`, `Sales`, `Finance`, `Product`, `Ops`, `HR Restricted`, `Exec Confidential`): dynamically filters visible facts by clearance level and displays a prominent counter badge e.g. `"Redacted: X restricted facts hidden for current role"`.
   - **Temporal Audit Toggle**: switch between `"Active State Only (ACTIVE)"` and `"Full Temporal Audit Trail (including SUPERSEDED)"`, visually striking through superseded facts and linking `superseded_by_source_id`.
@@ -117,21 +127,21 @@ SECTION 5 — METHOD, REPRODUCIBILITY, THIRD-PARTY MATERIALS, LIMITATIONS & PLAT
 - **Training Pipeline:**
   - Procedural world generator (`world_gen.py`) + Nebius `DeepSeek-V4-Pro-0813` renderer (`v17`, human-adjudicated 0/41 material unsupported claims across 3 matched episodes) producing 400 `train` / 50 `val` / 100 `eval_unseen` episodes (`Glisu/sovereign-ontology-etl-v1`), mixed with `HuggingFaceH4/ultrachat_200k@train_sft` (`dataset_ratio: [1.0, 0.00035]`) for general retention.
   - Halo LoRA SFT on `1× NVIDIA B200` (177 steps / 3 epochs, 776s / 12m55s, train_loss 0.089, Epoch 3 eval_loss 0.008671, eval_mean_token_accuracy 0.9972) merged cleanly into dense `8,918,026,240` parameters (`Glisu/ministral3-8b-sovereign-ontology-sft-v1`).
-- **Reproducibility Commands:** copyable code blocks for dataset eval (`eval_vllm.py`), Modal H100 eval (`modal_eval.py`), Modal general retention eval (`modal_eval.py --mode general`), and Baseten Truss deploy (`truss push baseten --publish`).
-- **Limitations:** Synthetic v17 renderer distribution vs. messy multi-MB real enterprise exports; schema strictness penalizes unprompted naming drift in zero-shot baselines; general eval slices (`n=100` GSM8K, `n=140` MMLU-Pro) measure regression signals rather than full leaderboard sweeps.
+- **Reproducibility Commands:** copyable code blocks for Nebius/Baseten dataset build (`build_dataset.py`), endpoint eval (`eval_vllm.py`), Modal H100 eval (`modal_eval.py`), Modal general retention eval (`modal_eval.py --mode general`), and live Modal `L40S` serving (`modal deploy ontology_etl/modal_serve.py`).
+- **Limitations:** Synthetic v17 (`DeepSeek-V4-Pro`) & OOD (`Kimi-K3.1-Pro`) distributions vs. messy multi-MB real enterprise exports; schema strictness penalizes unprompted naming drift in zero-shot baselines; general eval slices (`n=100` GSM8K, `n=140` MMLU-Pro) measure regression signals rather than full leaderboard sweeps; scale-to-zero cold start on Modal `L40S` takes ~2m15s when idle.
 - **Third-Party Materials:** `mistralai/Ministral-3-8B-Instruct-2512-BF16`, `whitecircle/halo`, `HuggingFaceH4/ultrachat_200k`, `openai/gsm8k`, `TIGER-Lab/MMLU-Pro`.
 - **`## Platforms used` Section (exact coverage required by competition rules):**
-  - **Nebius Token Factory (`deepseek-ai/DeepSeek-V4-Pro-0813`):** Rendered the 550-episode v1 corpus (400 train / 50 val / 100 `eval_unseen`, ~91.8% average acceptance across splits) and served as the 300-run frontier zero-shot baseline (`1,383,237` prompt / `612,271` completion tokens). Chosen for high-speed OpenAI-compatible inference and strong verbatim quote fidelity verified in v17 human adjudication.
-  - **Modal (`NVIDIA B200` + `NVIDIA H100` / `H200` + CPU Volume v2):** Ran Halo LoRA SFT (12m55s on 1× B200), dense checkpoint merging (8.92B params on 49 GB CPU RAM), and all vLLM extraction + GSM8K/MMLU-Pro evaluations sequentially against persistent `/mnt/halo` storage (`vllm-0.32.0-1.3.0`).
-  - **Baseten (`Truss docker_server` on `L40S` 48 GB):** Packages and serves `ministral3-8b-sovereign-ontology-sft-v1` via `vllm/vllm-openai:v0.32.0` with scale-to-zero and secret injection (`hf_access_token`) for low-cost production OpenAI-compatible inference behind the live workbench.
-  - **Lovable (Web App + Lovable Cloud Edge Functions):** Hosts the public interactive competition writeup, benchmark charts, Sovereign vs. Frontier economics calculator, and live Baseten-backed Ontology ETL Workbench with server-side secret isolation (`BASETEN_API_KEY`).
+  - **Nebius Token Factory (`deepseek-ai/DeepSeek-V4-Pro-0813`):** Rendered the 550-episode v1 corpus (400 train / 50 val / 100 `eval_unseen`, ~91.8% acceptance) and served as the 300-run frontier zero-shot baseline (`1,383,237` prompt / `612,271` completion tokens). Chosen for high-speed OpenAI-compatible inference and strong verbatim quote fidelity verified in v17 human adjudication.
+  - **Modal (`NVIDIA B200` + `NVIDIA H100` / `H200` + live `L40S` `@modal.web_server`):** Ran Halo LoRA SFT (12m55s on 1× B200), dense checkpoint merging (8.92B params on 49 GB CPU RAM), batch vLLM + GSM8K/MMLU-Pro evaluations against `/mnt/halo` (`vllm-0.32.0-1.3.0`), and live scale-to-zero OpenAI-compatible serving of `ministral3-8b-sovereign-ontology-sft-v1` on `L40S` (`1.0000` composite reward on 5-ep live smoke; `0.9923` on 30-ep OOD).
+  - **Baseten Model APIs (`moonshotai/Kimi-K3.1-Pro`, `https://inference.baseten.co/v1`):** Generated our 30-episode cross-generator OOD stress corpus (`96.8%` acceptance, 1 rejection, `seed_offset=200000`) to rule out DeepSeek renderer overfitting, ran the 30-episode frontier OOD baseline (`0.2348` composite reward), and powers the live side-by-side cloud frontier comparison in our Lovable workbench.
+  - **Lovable (Web App + Lovable Cloud Edge Functions):** Hosts the public interactive competition writeup, benchmark charts, Sovereign vs. Frontier economics calculator, and dual-provider live Workbench with server-side secret isolation (`MODAL_MODEL_URL`, `MODAL_SERVE_API_KEY`, `BASETEN_API_KEY`).
 ```
 
 ---
 
-## Part B — Lovable Cloud Edge Function (`supabase/functions/extract-ontology/index.ts`)
+## Part B — Dual-Provider Lovable Cloud Edge Function (`supabase/functions/extract-ontology/index.ts`)
 
-Create an Edge Function named `extract-ontology` in Lovable Cloud so browsers NEVER see `BASETEN_API_KEY`:
+Create an Edge Function named `extract-ontology` in Lovable Cloud supporting `mode: "modal" | "baseten" | "compare"` so browsers NEVER see `MODAL_SERVE_API_KEY` or `BASETEN_API_KEY`:
 
 ```typescript
 const corsHeaders = {
@@ -140,26 +150,111 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+interface ProviderResult {
+  provider: "modal" | "baseten";
+  model: string;
+  ok: boolean;
+  status: number;
+  content: string;
+  usage: Record<string, unknown>;
+  latency_ms: number;
+  error?: string;
+}
+
+async function callProvider(
+  provider: "modal" | "baseten",
+  systemPrompt: string,
+  userPrompt: string,
+  maxTokens: number,
+): Promise<ProviderResult> {
+  const isModal = provider === "modal";
+  const baseUrl = isModal
+    ? (Deno.env.get("MODAL_MODEL_URL") ?? "")
+    : "https://inference.baseten.co/v1";
+  const apiKey = isModal
+    ? (Deno.env.get("MODAL_SERVE_API_KEY") ?? "")
+    : (Deno.env.get("BASETEN_API_KEY") ?? "");
+  const model = isModal
+    ? "ministral3-8b-sovereign-ontology-sft-v1"
+    : "moonshotai/Kimi-K3.1-Pro";
+
+  if (!baseUrl || !apiKey) {
+    return {
+      provider,
+      model,
+      ok: false,
+      status: 500,
+      content: "",
+      usage: {},
+      latency_ms: 0,
+      error: isModal
+        ? "Missing MODAL_MODEL_URL or MODAL_SERVE_API_KEY secret in Lovable Cloud."
+        : "Missing BASETEN_API_KEY secret in Lovable Cloud.",
+    };
+  }
+
+  const endpoint = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
+  const payload: Record<string, unknown> = {
+    model,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ],
+    temperature: 0.0,
+    max_tokens: maxTokens,
+    seed: 42,
+  };
+  if (!isModal) {
+    // Critical for Kimi-K3.1-Pro so output tokens aren't spent on hidden reasoning.
+    payload.reasoning_effort = "none";
+  }
+
+  const startedAt = performance.now();
+  const upstream = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const latencyMs = Math.round(performance.now() - startedAt);
+  const rawJson = await upstream.json();
+
+  if (!upstream.ok) {
+    return {
+      provider,
+      model,
+      ok: false,
+      status: upstream.status,
+      content: "",
+      usage: {},
+      latency_ms: latencyMs,
+      error: `${provider} returned HTTP ${upstream.status}`,
+    };
+  }
+
+  return {
+    provider,
+    model: String(rawJson?.model ?? model),
+    ok: true,
+    status: 200,
+    content: String(rawJson?.choices?.[0]?.message?.content ?? ""),
+    usage: (rawJson?.usage ?? {}) as Record<string, unknown>,
+    latency_ms: latencyMs,
+  };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const basetenApiKey = Deno.env.get("BASETEN_API_KEY");
-    const basetenModelUrl = Deno.env.get("BASETEN_MODEL_URL");
-    if (!basetenApiKey || !basetenModelUrl) {
-      return new Response(
-        JSON.stringify({
-          error: "Missing BASETEN_API_KEY or BASETEN_MODEL_URL secret in Lovable Cloud.",
-        }),
-        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
-
     const body = await req.json();
     const systemPrompt = String(body.system_prompt ?? "");
     const userPrompt = String(body.user_prompt ?? "");
+    const mode = String(body.mode ?? "modal") as "modal" | "baseten" | "compare";
     const maxTokens = Math.min(Math.max(Number(body.max_tokens ?? 4096), 256), 4096);
 
     if (!systemPrompt || !userPrompt) {
@@ -169,53 +264,27 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const endpoint = `${basetenModelUrl.replace(/\/+$/, "")}/chat/completions`;
-    const startedAt = performance.now();
-
-    const upstream = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${basetenApiKey}`,
-      },
-      body: JSON.stringify({
-        model: "ministral3-8b-sovereign-ontology-sft-v1",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        temperature: 0.0,
-        max_tokens: maxTokens,
-        seed: 42,
-      }),
-    });
-
-    const latencyMs = Math.round(performance.now() - startedAt);
-    const rawJson = await upstream.json();
-
-    if (!upstream.ok) {
+    if (mode === "compare") {
+      const [modalRes, basetenRes] = await Promise.all([
+        callProvider("modal", systemPrompt, userPrompt, maxTokens),
+        callProvider("baseten", systemPrompt, userPrompt, maxTokens),
+      ]);
       return new Response(
-        JSON.stringify({
-          error: `Baseten returned HTTP ${upstream.status}`,
-          details: rawJson,
-          latency_ms: latencyMs,
-        }),
-        { status: upstream.status, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        JSON.stringify({ mode: "compare", modal: modalRes, baseten: basetenRes }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    const content = rawJson?.choices?.[0]?.message?.content ?? "";
-    const usage = rawJson?.usage ?? {};
-
-    return new Response(
-      JSON.stringify({
-        content,
-        usage,
-        latency_ms: latencyMs,
-        model: rawJson?.model ?? "ministral3-8b-sovereign-ontology-sft-v1",
-      }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    const single = await callProvider(
+      mode === "baseten" ? "baseten" : "modal",
+      systemPrompt,
+      userPrompt,
+      maxTokens,
     );
+    return new Response(JSON.stringify({ mode, ...single }), {
+      status: single.ok ? 200 : single.status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   } catch (err) {
     return new Response(
       JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
@@ -229,17 +298,16 @@ Deno.serve(async (req: Request) => {
 
 ## Part C — Setup & Publishing Checklist
 
-1. **Deploy Baseten L40S model** (see [`baseten/README.md`](../../baseten/README.md)):
-   - Add `hf_access_token` in Baseten Workspace Secrets.
-   - Run `.venv/bin/truss login` and `.venv/bin/truss push baseten --publish`.
-   - Enable **Scale to zero** on the deployment and copy its OpenAI-compatible `/v1` base URL:
-     `https://model-<MODEL_ID>.api.baseten.co/environments/production/sync/v1`
-2. **Create Lovable project & add secrets:**
-   - Enable Lovable Cloud, paste **Part A** as your prompt, and attach/copy `specs/sovereign-ontology-etl/demo_samples.json` to `src/data/demo_samples.json`.
-   - Add the `extract-ontology` Edge Function from **Part B**.
-   - Store two secrets in Lovable Cloud Secrets:
-     - `BASETEN_API_KEY`: `<your Baseten API key>`
-     - `BASETEN_MODEL_URL`: `https://model-<MODEL_ID>.api.baseten.co/environments/production/sync/v1`
+1. **Modal `L40S` live server (already deployed & verified `5/5`):**
+   - OpenAI-compatible base URL: `https://linero--halo-ontology-serve-serve-vllm.us-east.modal.run/v1`
+   - Scale-to-zero active (`min_containers=0`, `scaledown_window=300`); first cold call takes ~`2m15s`, warm calls complete in ~`40s`.
+2. **Create Lovable project & add 3 secrets in Lovable Cloud Secrets:**
+   - Enable Lovable Cloud, paste **Part A** as your prompt, and copy `specs/sovereign-ontology-etl/demo_samples.json` to `src/data/demo_samples.json`.
+   - Add the dual-provider `extract-ontology` Edge Function from **Part B**.
+   - Store these 3 secrets in **Lovable Cloud Secrets** (values stored locally in gitignored `.env`):
+     - `MODAL_MODEL_URL`: `https://linero--halo-ontology-serve-serve-vllm.us-east.modal.run/v1`
+     - `MODAL_SERVE_API_KEY`: `<MODAL_SERVE_API_KEY from .env>`
+     - `BASETEN_API_KEY`: `<BASETEN_API_KEY from .env>`
 3. **Verify & publish:**
-   - Test **"Extract Live via Baseten (L40S)"** across all 3 unseen-company episodes (`ep_eval_unseen_0000`, `ep_eval_unseen_0002`, `ep_eval_unseen_0001`).
+   - Test **"Compare Side-by-Side: Modal 8B SFT vs. Baseten Kimi-K3.1-Pro"** across the 3 pre-loaded unseen-company episodes (`ep_eval_unseen_0000`, `ep_eval_unseen_0002`, `ep_eval_unseen_0001`).
    - Publish the Lovable app **publicly without sign-in**, then record the published URL in `competition/submission.yaml` (`writeup` and `partner.url`).

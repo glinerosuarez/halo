@@ -1,39 +1,36 @@
-# Baseten L40S Serving Package (`ministral3-8b-sovereign-ontology-sft-v1`)
+# Baseten Model APIs Integration (`moonshotai/Kimi-K3.1-Pro`)
 
-This Truss package serves the merged fine-tuned checkpoint `Glisu/ministral3-8b-sovereign-ontology-sft-v1` (kept private on Hugging Face until final competition submission) via `vllm/vllm-openai:v0.32.0` on a **Baseten `L40S` (48 GB)** GPU.
+Baseten Model APIs (`https://inference.baseten.co/v1`) power two independent validation and live comparison workflows for Sovereign Ontology ETL:
 
-## 1. Set Baseten Workspace Secret (`hf_access_token`)
+1. **Cross-Generator OOD Stress Corpus (`data/ood_kimi_baseten/`):**
+   Generates 30 held-out unseen-company episodes rendered by a completely distinct frontier family (`moonshotai/Kimi-K3.1-Pro`) rather than `DeepSeek-V4-Pro-0813`, testing whether `sft-ministral3-8b-v1` generalizes beyond the Nebius DeepSeek teacher's prose style:
+   ```bash
+   cd /Users/gabriel.linero/repos/discord/halo-ontology-etl
+   .venv/bin/python -m ontology_etl.build_dataset \
+     --splits eval_unseen:30 \
+     --seed-offset 200000 \
+     --workers 6 \
+     --api-url https://inference.baseten.co/v1/chat/completions \
+     --api-key-env BASETEN_API_KEY \
+     --model moonshotai/Kimi-K3.1-Pro \
+     --reasoning-effort none \
+     --output-dir data/ood_kimi_baseten
+   ```
 
-Never hardcode your Hugging Face token in `config.yaml`. Add it once in Baseten Workspace Secrets:
-- Open `https://app.baseten.co/settings/secrets`
-- Create a secret named **`hf_access_token`** containing your Hugging Face read token (with access to `Glisu/ministral3-8b-sovereign-ontology-sft-v1`).
+2. **Frontier Baseline & Live Side-by-Side Comparison (`Lovable` Workbench):**
+   Scores `moonshotai/Kimi-K3.1-Pro` on the same 30 OOD episodes and backs the `"baseten"` and `"compare"` modes of the Lovable Cloud Edge Function (`extract-ontology`) side-by-side against our fine-tuned 8B model hosted live on Modal `L40S`:
+   ```bash
+   .venv/bin/python -m ontology_etl.eval_vllm \
+     --episodes data/ood_kimi_baseten/eval_unseen_episodes.jsonl \
+     --base-url https://inference.baseten.co/v1 \
+     --api-key-env BASETEN_API_KEY \
+     --model moonshotai/Kimi-K3.1-Pro \
+     --reasoning-effort none \
+     --seeds 42 \
+     --workers 6 \
+     --max-tokens 4096 \
+     --temperature 0.0 \
+     --output-dir out/eval_ood_kimi_baseten-kimi-k3-1-pro
+   ```
 
-## 2. Authenticate & Deploy via Truss
-
-```bash
-cd /Users/gabriel.linero/repos/discord/halo-ontology-etl
-.venv/bin/truss login
-.venv/bin/truss push baseten --publish
-```
-
-After pushing:
-1. Open the deployment in the Baseten UI and verify **Scale to zero** is enabled to preserve GPU credits while idle.
-2. Note the published sync OpenAI-compatible URL:
-   `https://model-<MODEL_ID>.api.baseten.co/environments/production/sync/v1`
-
-## 3. Smoke Check & Benchmark Against `eval_unseen`
-
-Add `BASETEN_API_KEY=<your-baseten-api-key>` to `.env` (gitignored), then score 5 unseen episodes:
-
-```bash
-cd /Users/gabriel.linero/repos/discord/halo-ontology-etl
-.venv/bin/python -m ontology_etl.eval_vllm \
-  --episodes data/v1_corpus/eval_unseen_episodes.jsonl \
-  --base-url https://model-<MODEL_ID>.api.baseten.co/environments/production/sync/v1 \
-  --api-key-env BASETEN_API_KEY \
-  --model ministral3-8b-sovereign-ontology-sft-v1 \
-  --seeds 42 \
-  --workers 4 \
-  --limit 5 \
-  --output-dir out/eval_baseten_smoke
-```
+*(Note: Baseten competition credits apply to Model APIs & Sandboxes rather than custom Truss model hosting; custom serving of `Glisu/ministral3-8b-sovereign-ontology-sft-v1` therefore runs on Modal `L40S` via [`ontology_etl/modal_serve.py`](../ontology_etl/modal_serve.py).)*

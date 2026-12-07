@@ -34,25 +34,53 @@ def load_nebius_key(env_file: Path) -> str:
 
 
 def request_completion(
-    messages: list[dict[str, str]], *, model: str, key: str, max_tokens: int, temperature: float, timeout: int = 120
+    messages: list[dict[str, str]],
+    *,
+    model: str,
+    key: str,
+    max_tokens: int,
+    temperature: float,
+    timeout: int = 120,
+    api_url: str = API_URL,
+    reasoning_effort: str | None = "none",
 ) -> str:
-    """Call Nebius chat completions and return one complete JSON text response."""
-    payload = {
+    """Call OpenAI-compatible chat completions and return one complete JSON text response."""
+    import time
+    import urllib.error
+
+    payload: dict[str, object] = {
         "model": model,
         "messages": messages,
         "response_format": {"type": "json_object"},
         "temperature": temperature,
         "max_tokens": max_tokens,
-        "reasoning_effort": "none",
     }
-    request = urllib.request.Request(
-        API_URL,
-        data=json.dumps(payload).encode(),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        data = json.load(response)
+    if reasoning_effort:
+        payload["reasoning_effort"] = reasoning_effort
+    delay = 1.5
+    last_err: Exception | None = None
+    for attempt in range(3):
+        request = urllib.request.Request(
+            api_url,
+            data=json.dumps(payload).encode(),
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                data = json.load(response)
+            break
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as exc:
+            last_err = exc
+            if isinstance(exc, urllib.error.HTTPError) and exc.code in {400, 401, 402, 403, 404}:
+                raise
+            if attempt < 2:
+                time.sleep(delay)
+                delay *= 2.0
+            else:
+                raise
+    else:
+        raise RuntimeError(f"Renderer request failed: {last_err}") from last_err
     choice = data["choices"][0]
     if choice.get("finish_reason") == "length":
         raise ValueError("Renderer response was truncated")
@@ -97,7 +125,13 @@ def length_issues(blueprint: EpisodeBlueprint, bodies: dict[str, str]) -> dict[s
 
 
 def expand_short_bodies(
-    blueprint: EpisodeBlueprint, bodies: dict[str, str], *, model: str, key: str
+    blueprint: EpisodeBlueprint,
+    bodies: dict[str, str],
+    *,
+    model: str,
+    key: str,
+    api_url: str = API_URL,
+    reasoning_effort: str | None = "none",
 ) -> dict[str, str]:
     """Ask Nebius to expand only short long-form artifacts, preserving their exact evidence."""
     expanded = bodies.copy()
@@ -111,6 +145,8 @@ def expand_short_bodies(
                     key=key,
                     max_tokens=3072,
                     temperature=0.8,
+                    api_url=api_url,
+                    reasoning_effort=reasoning_effort,
                 )
                 parsed = json.loads(raw)
                 if not isinstance(parsed, dict) or set(parsed) != {source_id}:
@@ -129,7 +165,13 @@ def expand_short_bodies(
 
 
 def repair_missing_quotes(
-    blueprint: EpisodeBlueprint, bodies: dict[str, str], *, model: str, key: str
+    blueprint: EpisodeBlueprint,
+    bodies: dict[str, str],
+    *,
+    model: str,
+    key: str,
+    api_url: str = API_URL,
+    reasoning_effort: str | None = "none",
 ) -> dict[str, str]:
     """Rerender only artifacts missing exact evidence, accepting complete replacements."""
     repaired = bodies.copy()
@@ -153,7 +195,15 @@ def repair_missing_quotes(
             )
             try:
                 parsed = json.loads(
-                    request_completion(messages, model=model, key=key, max_tokens=3072, temperature=0.5)
+                    request_completion(
+                        messages,
+                        model=model,
+                        key=key,
+                        max_tokens=3072,
+                        temperature=0.5,
+                        api_url=api_url,
+                        reasoning_effort=reasoning_effort,
+                    )
                 )
             except (ValueError, json.JSONDecodeError):
                 continue
@@ -171,14 +221,26 @@ def repair_missing_quotes(
 
 
 def generate_draft(
-    blueprint: EpisodeBlueprint, *, model: str, key: str, run_self_audit: bool = True
+    blueprint: EpisodeBlueprint,
+    *,
+    model: str,
+    key: str,
+    run_self_audit: bool = True,
+    api_url: str = API_URL,
+    reasoning_effort: str | None = "none",
 ) -> dict:
     """Generate an auditable freeform draft without admitting it to the training corpus."""
     expected = {spec["source_id"] for spec in blueprint.fact_render_instructions}
     for attempt in range(3):
         try:
             raw = request_completion(
-                build_nebius_render_prompt(blueprint), model=model, key=key, max_tokens=8192, temperature=0.8
+                build_nebius_render_prompt(blueprint),
+                model=model,
+                key=key,
+                max_tokens=8192,
+                temperature=0.8,
+                api_url=api_url,
+                reasoning_effort=reasoning_effort,
             )
             bodies = json.loads(raw)
             if (
@@ -191,8 +253,12 @@ def generate_draft(
         except (json.JSONDecodeError, ValueError):
             if attempt == 2:
                 raise
-    bodies = expand_short_bodies(blueprint, bodies, model=model, key=key)
-    bodies = repair_missing_quotes(blueprint, bodies, model=model, key=key)
+    bodies = expand_short_bodies(
+        blueprint, bodies, model=model, key=key, api_url=api_url, reasoning_effort=reasoning_effort
+    )
+    bodies = repair_missing_quotes(
+        blueprint, bodies, model=model, key=key, api_url=api_url, reasoning_effort=reasoning_effort
+    )
     quote_issues = {
         spec["source_id"]: [
             fact["evidence_quote"]
@@ -213,6 +279,8 @@ def generate_draft(
                     key=key,
                     max_tokens=2048,
                     temperature=0.0,
+                    api_url=api_url,
+                    reasoning_effort=reasoning_effort,
                 )
                 findings = parse_audit_response(blueprint, audit_raw)
                 if any(

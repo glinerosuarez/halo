@@ -907,25 +907,87 @@ def test_eval_general_parsers_graders_and_aggregation(monkeypatch) -> None:
     assert len(gsm_recs) == 1 and len(mmlu_recs) == 2
 
 
-def test_baseten_truss_config_valid_and_secret_safe() -> None:
-    """baseten/config.yaml must parse with TrussConfig and keep HF secrets out of git."""
-    from pathlib import Path
+def test_modal_serve_imports_cleanly() -> None:
+    """modal_serve must import cleanly with expected model name, volume path, and web endpoint."""
+    import ontology_etl.modal_serve as modal_serve
 
-    import yaml
-    from truss.base.truss_config import Accelerator, TrussConfig
+    assert modal_serve.SERVED_MODEL_NAME == "ministral3-8b-sovereign-ontology-sft-v1"
+    assert modal_serve.MODEL_PATH == "/mnt/halo/merged/sft-ministral3-8b-v1"
+    assert hasattr(modal_serve, "serve_vllm")
 
-    config_path = Path("baseten/config.yaml")
-    raw = yaml.safe_load(config_path.read_text())
-    assert raw["resources"]["accelerator"] == "L40S"
-    assert raw["secrets"] == {"hf_access_token": None}
 
-    cfg = TrussConfig.from_yaml(config_path)
-    assert cfg.model_name == "ministral3-8b-sovereign-ontology-sft-v1"
-    assert cfg.base_image.image == "vllm/vllm-openai:v0.32.0"
-    assert "Glisu/ministral3-8b-sovereign-ontology-sft-v1" in cfg.docker_server.start_command
-    assert cfg.docker_server.predict_endpoint == "/v1/chat/completions"
-    assert cfg.resources.accelerator.accelerator == Accelerator.L40S
-    assert cfg.secrets["hf_access_token"] is None
+def test_render_corpus_request_completion_custom_api_and_reasoning_effort(monkeypatch) -> None:
+    """request_completion must route to custom api_url and omit reasoning_effort when empty/None."""
+    import io
+    import json as _json
+    import urllib.request
+
+    import ontology_etl.render_corpus as render_corpus
+
+    seen: list[tuple[str, dict]] = []
+
+    def _fake_urlopen(req, timeout=120):
+        seen.append((req.full_url, _json.loads(req.data.decode())))
+        return io.BytesIO(
+            _json.dumps(
+                {
+                    "choices": [{"finish_reason": "stop", "message": {"content": '{"art_1": "ok"}'}}],
+                }
+            ).encode()
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    out = render_corpus.request_completion(
+        [{"role": "user", "content": "hello"}],
+        model="moonshotai/Kimi-K3.1-Pro",
+        key="k",
+        max_tokens=1024,
+        temperature=0.0,
+        api_url="https://inference.baseten.co/v1/chat/completions",
+        reasoning_effort=None,
+    )
+    assert out == '{"art_1": "ok"}'
+    assert seen[0][0] == "https://inference.baseten.co/v1/chat/completions"
+    assert "reasoning_effort" not in seen[0][1]
+
+
+def test_build_corpus_honors_seed_offset(tmp_path, monkeypatch) -> None:
+    """build_corpus must add seed_offset to blueprint base seeds and record it in manifest."""
+    import ontology_etl.build_dataset as builder
+
+    seen_seeds: list[int] = []
+
+    def fake_generate_draft(blueprint, *, model, key, run_self_audit=False, **_kwargs):
+        seen_seeds.append(blueprint.seed)
+        fixture = render_deterministic_fixture(blueprint)
+        bodies = {art.source_id: art.body for art in fixture.artifacts}
+        _meet_long_form_floor(blueprint, bodies)
+        return {
+            "episode_id": blueprint.episode_id,
+            "split": blueprint.split,
+            "model": model,
+            "blueprint": blueprint.model_dump(),
+            "bodies": bodies,
+            "quote_issues": {},
+            "length_issues": {},
+            "audit_findings": {},
+            "audit_error": None,
+        }
+
+    monkeypatch.setattr(builder, "generate_draft", fake_generate_draft)
+    manifest = builder.build_corpus(
+        [("eval_unseen", 1)],
+        output_dir=tmp_path / "ood",
+        model="moonshotai/Kimi-K3.1-Pro",
+        key="k",
+        workers=1,
+        api_url="https://inference.baseten.co/v1/chat/completions",
+        reasoning_effort=None,
+        seed_offset=200_000,
+    )
+    assert seen_seeds == [700_000]
+    assert manifest["seed_offset"] == 200_000
+    assert manifest["api_url"] == "https://inference.baseten.co/v1/chat/completions"
 
 
 def test_export_demo_samples_selects_diverse_episodes() -> None:

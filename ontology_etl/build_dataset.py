@@ -18,8 +18,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
+from ontology_etl.eval_vllm import load_api_key
 from ontology_etl.prompts import build_extraction_messages
-from ontology_etl.render_corpus import DEFAULT_MODEL, generate_draft, load_nebius_key
+from ontology_etl.render_corpus import API_URL, DEFAULT_MODEL, generate_draft
 from ontology_etl.schema import (
     EnterpriseArtifact,
     EpisodeBlueprint,
@@ -140,11 +141,24 @@ def episode_to_sft_row(episode: RenderedEpisode, *, scenario_context: str = "") 
     }
 
 
-def _generate_with_backoff(blueprint: EpisodeBlueprint, *, model: str, key: str, max_retries: int = 4) -> dict:
+def _generate_with_backoff(
+    blueprint: EpisodeBlueprint,
+    *,
+    model: str,
+    key: str,
+    api_url: str = API_URL,
+    reasoning_effort: str | None = "none",
+    max_retries: int = 4,
+) -> dict:
     delay = 2.0
+    extra_kwargs: dict[str, Any] = {}
+    if api_url != API_URL:
+        extra_kwargs["api_url"] = api_url
+    if reasoning_effort != "none":
+        extra_kwargs["reasoning_effort"] = reasoning_effort
     for attempt in range(max_retries):
         try:
-            return generate_draft(blueprint, model=model, key=key, run_self_audit=False)
+            return generate_draft(blueprint, model=model, key=key, run_self_audit=False, **extra_kwargs)
         except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
             if isinstance(exc, urllib.error.HTTPError) and exc.code in {400, 401, 402, 403, 404}:
                 raise
@@ -193,6 +207,9 @@ def _process_episode_slot(
     episodes_dir: Path,
     model: str,
     key: str,
+    api_url: str = API_URL,
+    reasoning_effort: str | None = "none",
+    seed_offset: int = 0,
     max_overflow_attempts: int = 3,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     episode_id = f"ep_{split}_{slot_idx:04d}"
@@ -206,12 +223,18 @@ def _process_episode_slot(
             return cached, []
 
     rejections: list[dict[str, Any]] = []
-    base_seed = _SPLIT_BASE_SEEDS[split] + slot_idx
+    base_seed = _SPLIT_BASE_SEEDS[split] + seed_offset + slot_idx
     for overflow in range(max_overflow_attempts):
         seed = base_seed + overflow * 10_000
         blueprint = generate_blueprint(split, seed=seed, episode_num=slot_idx)
         try:
-            draft = _generate_with_backoff(blueprint, model=model, key=key)
+            draft = _generate_with_backoff(
+                blueprint,
+                model=model,
+                key=key,
+                api_url=api_url,
+                reasoning_effort=reasoning_effort,
+            )
             admitted, episode, reason = _admit_draft(blueprint, draft)
         except Exception as exc:  # noqa: BLE001
             if isinstance(exc, urllib.error.HTTPError) and exc.code in {401, 402, 403}:
@@ -257,6 +280,9 @@ def build_corpus(
     model: str,
     key: str,
     workers: int,
+    api_url: str = API_URL,
+    reasoning_effort: str | None = "none",
+    seed_offset: int = 0,
 ) -> dict[str, Any]:
     """Concurrently render, verify, and export splits to SFT and episode JSONL files."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -279,6 +305,9 @@ def build_corpus(
                         episodes_dir=episodes_dir,
                         model=model,
                         key=key,
+                        api_url=api_url,
+                        reasoning_effort=reasoning_effort,
+                        seed_offset=seed_offset,
                     ): idx
                     for idx in range(count)
                 }
@@ -346,6 +375,8 @@ def build_corpus(
 
     manifest = {
         "model": model,
+        "api_url": api_url,
+        "seed_offset": seed_offset,
         "workers": workers,
         "splits": summary_splits,
     }
@@ -361,19 +392,29 @@ def main() -> None:
         help="Comma-separated <split>:<count> list (e.g. train:400,val:50,eval_unseen:100)",
     )
     parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--api-url", default=API_URL)
+    parser.add_argument("--api-key-env", default="NEBIUS_API_KEY")
     parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--reasoning-effort", default="none")
+    parser.add_argument("--seed-offset", type=int, default=0)
     parser.add_argument("--output-dir", type=Path, default=Path("data/v1_corpus"))
     parser.add_argument("--env-file", type=Path, default=Path(".env"))
     args = parser.parse_args()
 
     splits = parse_splits_arg(args.splits)
-    key = load_nebius_key(args.env_file)
+    key = load_api_key(args.api_key_env, args.env_file)
+    if not key:
+        raise ValueError(f"Set {args.api_key_env} in the environment or {args.env_file}")
+    reasoning_effort = args.reasoning_effort.strip() or None
     manifest = build_corpus(
         splits,
         output_dir=args.output_dir,
         model=args.model,
         key=key,
         workers=args.workers,
+        api_url=args.api_url,
+        reasoning_effort=reasoning_effort,
+        seed_offset=args.seed_offset,
     )
     sys.stdout.write(json.dumps(manifest, indent=2) + "\n")
 
