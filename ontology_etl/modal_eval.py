@@ -269,6 +269,100 @@ def run_general_eval(
         return summary
 
 
+@app.function(
+    image=image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def run_external_generate(
+    episodes_jsonl_text: str,
+    run_name: str,
+    model_subdir: str = "",
+    workers: int = 8,
+    max_tokens: int = 4096,
+    temperature: float = 0.0,
+    seed: int = 42,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """Generate and deterministically score predictions on gold-free real-prose external episodes."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    from ontology_etl.eval_vllm import call_chat_completion
+    from ontology_etl.external_transfer import (
+        aggregate_external_deterministic,
+        load_external_episodes,
+        verify_external_prediction,
+    )
+    from ontology_etl.prompts import build_extraction_messages
+
+    for subdir in ("hf", "tmp", "evals"):
+        (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
+
+    episodes_path = Path("/tmp/external_episodes.jsonl")
+    episodes_path.write_text(episodes_jsonl_text)
+    episodes = load_external_episodes(episodes_path, limit=limit)
+    model_source, served_model = _resolve_model_source(model_subdir)
+
+    records_by_id: dict[str, dict[str, Any]] = {}
+    with _running_vllm_server(model_source, served_model, Path(f"/tmp/vllm_ext_{run_name}.log")):
+        gpu_after_load = _query_nvidia_smi()
+
+        def _eval_one(ep: Any) -> dict[str, Any]:
+            msgs = build_extraction_messages(ep.org_chart, ep.artifacts)
+            try:
+                raw_text, pt, ct, lat = call_chat_completion(
+                    msgs,
+                    base_url="http://127.0.0.1:8000/v1",
+                    api_key="",
+                    model=served_model,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    seed=seed,
+                )
+                err = None
+            except Exception as exc:
+                raw_text, pt, ct, lat, err = "", 0, 0, 0.0, str(exc)
+            ver = verify_external_prediction(raw_text, ep)
+            if err:
+                ver["api_error"] = err
+            return {
+                "episode_id": ep.episode_id,
+                "source": ep.source,
+                "run_name": run_name,
+                "model": served_model,
+                "raw_output": raw_text,
+                "prompt_tokens": pt,
+                "completion_tokens": ct,
+                "latency_s": lat,
+                "verification": ver,
+            }
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = [pool.submit(_eval_one, ep) for ep in episodes]
+            for fut in as_completed(futs):
+                rec = fut.result()
+                records_by_id[rec["episode_id"]] = rec
+        gpu_after_eval = _query_nvidia_smi()
+
+    ordered = [records_by_id[ep.episode_id] for ep in episodes]
+    summary: dict[str, Any] = {
+        "run_name": run_name,
+        "model": served_model,
+        "model_source": model_source,
+        "gpu_after_load": gpu_after_load,
+        "gpu_after_eval": gpu_after_eval,
+        **aggregate_external_deterministic(ordered),
+    }
+    out_dir = Path(f"/mnt/halo/evals/external_{run_name}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "predictions.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ordered))
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    volume.commit()
+    return {"summary": summary, "records": ordered}
+
+
 @app.local_entrypoint()
 def main(
     run_name: str,
@@ -284,6 +378,29 @@ def main(
     gsm8k_limit: int = 100,
     mmlu_per_category: int = 10,
 ) -> None:
+    if mode == "external":
+        ext_seed = int(seeds.split(",")[0].strip()) if seeds.strip() else 42
+        payload = run_external_generate.remote(
+            episodes_jsonl_text=Path(episodes).read_text(),
+            run_name=run_name,
+            model_subdir=model_subdir,
+            workers=workers,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            seed=ext_seed,
+            limit=limit if limit > 0 else None,
+        )
+        local_out = Path(output_dir) if output_dir else Path("out/external_transfer")
+        local_out.mkdir(parents=True, exist_ok=True)
+        (local_out / f"preds_{run_name}.jsonl").write_text(
+            "".join(json.dumps(r) + "\n" for r in payload["records"])
+        )
+        (local_out / f"det_{run_name}.json").write_text(
+            json.dumps(payload["summary"], indent=2) + "\n"
+        )
+        print(json.dumps(payload["summary"], indent=2))
+        return
+
     if mode == "general":
         from ontology_etl.eval_general import format_general_summary_table
 

@@ -1332,3 +1332,100 @@ def test_build_grpo_group_row_filters_and_augments() -> None:
     assert meta_aug["gold_augmented"] is True
     assert meta_aug["sampled_safe_ex_count"] == 0
     assert sorted(row_aug["rewards"]) == [-1.0, 1.25]
+
+
+def test_external_transfer_verifier_policies_and_unblinding() -> None:
+    """External verifier checks verbatim grounding; policies JSON & A/B unblinding work cleanly."""
+    import json as _json
+
+    from ontology_etl.external_transfer import (
+        ExternalEpisode,
+        unblind_pairwise_verdict,
+        verify_external_prediction,
+    )
+    from ontology_etl.schema import EnterpriseArtifact
+    from ontology_etl.world_gen import STANDARD_ACL_RULES, generate_blueprint
+
+    bp = generate_blueprint("eval_unseen", seed=777, episode_num=0)
+    org = bp.org_chart.model_copy(update={"acl_rules": list(STANDARD_ACL_RULES)})
+    ext_ep = ExternalEpisode(
+        episode_id="ext_test_0000",
+        source="enron_real",
+        title="Q4 Turbine Contract Schedule",
+        source_urls=["hf://Yale-LILY/aeslc/test:0"],
+        org_chart=org,
+        artifacts=[
+            EnterpriseArtifact(
+                source_id="art_01",
+                timestamp="2001-10-10T09:00:00Z",
+                medium="email",
+                channel_or_subject="Turbine Schedule",
+                sender_id="emp_001",
+                recipient_ids=["emp_002"],
+                body="Please note the Siemens turbine delivery target date is 2001-11-15 under the Ops budget.",
+            )
+        ],
+    )
+
+    valid_json = _json.dumps(
+        {
+            "reasoning": "Extracted turbine target date.",
+            "graph": {
+                "entities": [
+                    {
+                        "id": "proj_siemens_turbine",
+                        "canonical_name": "Siemens Turbine Delivery",
+                        "entity_type": "PROJECT",
+                        "aliases_seen": [],
+                    }
+                ],
+                "facts": [
+                    {
+                        "subject_id": "proj_siemens_turbine",
+                        "relation": "TARGET_DATE",
+                        "object_value": "2001-11-15",
+                        "temporal_status": "ACTIVE",
+                        "superseded_by_source_id": None,
+                        "source_id": "art_01",
+                        "evidence_quote": "Siemens turbine delivery target date is 2001-11-15",
+                        "supporting_evidence": [],
+                        "acl_scope": "dept:ops",
+                    }
+                ],
+            },
+        }
+    )
+    ok_res = verify_external_prediction(valid_json, ext_ep)
+    assert ok_res["schema_valid"] is True
+    assert ok_res["non_empty_graph"] is True
+    assert ok_res["valid_source_id_rate"] == pytest.approx(1.0)
+    assert ok_res["provenance_grounding_rate"] == pytest.approx(1.0)
+
+    bad_quote = valid_json.replace("Siemens turbine delivery target date is 2001-11-15", "Totally fabricated quote text")
+    halluc_res = verify_external_prediction(bad_quote, ext_ep)
+    assert halluc_res["schema_valid"] is True
+    assert halluc_res["provenance_grounding_rate"] == pytest.approx(0.0)
+
+    broken_res = verify_external_prediction("not valid json", ext_ep)
+    assert broken_res["schema_valid"] is False
+
+    policies = _json.loads(Path("ontology_etl/configs/whitecircle_policies.json").read_text())
+    assert "ontology_governance" in policies
+    assert len(policies["ontology_governance"]) == 4
+    for pol in policies["ontology_governance"]:
+        assert pol["name"] and pol["flagged_content"] and pol["allowed_content"]
+
+    verdict = {
+        "scores_a": {"schema": 5, "entity": 5, "provenance": 5, "acl": 5},
+        "scores_b": {"schema": 4, "entity": 4, "provenance": 3, "acl": 4},
+        "winner": "A",
+        "rationale": "Candidate A has stronger verbatim grounding.",
+    }
+    direct = unblind_pairwise_verdict(verdict, a_is_model_1=True, model_1="grpo", model_2="deepseek")
+    assert direct["winner"] == "grpo"
+    assert direct["scores"]["grpo"]["provenance"] == 5
+
+    swapped = unblind_pairwise_verdict(verdict, a_is_model_1=False, model_1="grpo", model_2="deepseek")
+    assert swapped["winner"] == "deepseek"
+    assert swapped["scores"]["deepseek"]["provenance"] == 5
+    assert swapped["scores"]["grpo"]["provenance"] == 3
