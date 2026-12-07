@@ -55,3 +55,9 @@
 - **Competition deadline extended:** White Circle extended the final submission cutoff to **Dec 13, 2026**.
 - **Renderer locked:** `deepseek-ai/DeepSeek-V4-Pro-0813` on Nebius Token Factory is locked as the v1 corpus renderer after the v16 3-model comparison and v17 human adjudication (`0 / 41` material unsupported claims across 3 matched episodes; see `dataset-adjudication-v17.md`), with a 1-line prompt guard against unassigned cross-artifact fact repeats.
 - **Initial v1 dataset scale:** Render **400 `train` + 50 `val` + 100 `eval_unseen`** (`550` episodes total) gated by deterministic exact-quote, length-floor, and `verify_episode == 1.0` checks, to unblock baseline evaluation and Halo LoRA SFT before optional scaling.
+
+## Serving & demo decisions — 2026-12-06
+
+- **Baseten serving tier:** Serve `Glisu/ministral3-8b-sovereign-ontology-sft-v1` on Baseten `L40S` (48 GB) with scale-to-zero enabled via Truss `docker_server` on `vllm/vllm-openai:v0.32.0` (`--max-model-len 12288 --enable-prefix-caching --gpu-memory-utilization 0.90`).
+- **Private HF access:** Keep `Glisu/ministral3-8b-sovereign-ontology-sft-v1` private on Hugging Face until final competition submission; pass token exclusively through Baseten Workspace Secrets (`secrets: {hf_access_token: null}` in `baseten/config.yaml`).
+- **Lovable demo security & architecture:** Host the public interactive writeup and live ETL workbench on Lovable (accessible without sign-in). Route browser extraction requests through a Lovable Cloud Edge Function (`extract-ontology`) using Lovable Cloud Secrets (`BASETEN_API_KEY`, `BASETEN_MODEL_URL`) so API keys are never exposed client-side, backed by 3 curated unseen-company demo episodes.

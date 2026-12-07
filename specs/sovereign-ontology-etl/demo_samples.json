@@ -1,0 +1,1604 @@
+[
+  {
+    "episode_id": "ep_eval_unseen_0000",
+    "company_name": "Veridian Genomics",
+    "industry": "Biotech",
+    "scenario": "leadership_transition",
+    "org_chart": {
+      "company_id": "comp_0001",
+      "company_name": "Veridian Genomics",
+      "industry": "Biotech",
+      "profile": {
+        "description": "Veridian Genomics provides assay workflow software and a sample traceability system for research labs and drug developers.",
+        "headquarters": "Berlin, Germany",
+        "founded_year": 2016,
+        "employee_count": 324,
+        "customer_count": 29,
+        "customer_unit": "institutional customers",
+        "ownership": "private",
+        "fortune_500": false,
+        "primary_buyers": "research labs and drug developers",
+        "products": [
+          {
+            "name": "Veridian Assay",
+            "description": "assay workflow software"
+          },
+          {
+            "name": "Veridian Trace",
+            "description": "a sample traceability system"
+          }
+        ],
+        "operating_context": "An unexpected CEO departure has left decision rights unsettled while customer work continues.",
+        "directory_scope": "Selected employees relevant to this episode; not the full workforce."
+      },
+      "employees": [
+        {
+          "id": "emp_001",
+          "full_name": "Kira Olsen",
+          "aliases": [
+            "Kira",
+            "@kira.o",
+            "Kira O."
+          ],
+          "title": "Chief Executive Officer",
+          "department": "executive",
+          "manager_id": null,
+          "clearance": "exec"
+        },
+        {
+          "id": "emp_002",
+          "full_name": "Bram Lombardi",
+          "aliases": [
+            "Bram",
+            "@bram.l",
+            "Bram L."
+          ],
+          "title": "VP of Engineering",
+          "department": "engineering",
+          "manager_id": "emp_001",
+          "clearance": "exec"
+        },
+        {
+          "id": "emp_003",
+          "full_name": "Leander Zimmerman",
+          "aliases": [
+            "Leander",
+            "@leander.z",
+            "Lea"
+          ],
+          "title": "HR Director",
+          "department": "hr",
+          "manager_id": "emp_001",
+          "clearance": "hr"
+        },
+        {
+          "id": "emp_004",
+          "full_name": "Felix Erickson",
+          "aliases": [
+            "Felix",
+            "@felix.e",
+            "Felix E."
+          ],
+          "title": "Finance Lead",
+          "department": "finance",
+          "manager_id": "emp_001",
+          "clearance": "finance"
+        },
+        {
+          "id": "emp_005",
+          "full_name": "Maren Kaczmarek",
+          "aliases": [
+            "Maren",
+            "@maren.k",
+            "Maren K."
+          ],
+          "title": "Engineering Lead",
+          "department": "engineering",
+          "manager_id": "emp_002",
+          "clearance": "engineering"
+        },
+        {
+          "id": "emp_006",
+          "full_name": "Thalia Solberg",
+          "aliases": [
+            "Thalia",
+            "@thalia.s",
+            "Thalia S."
+          ],
+          "title": "Product Lead",
+          "department": "product",
+          "manager_id": "emp_001",
+          "clearance": "product"
+        },
+        {
+          "id": "emp_007",
+          "full_name": "Darius Ullmann",
+          "aliases": [
+            "Darius",
+            "@darius.u",
+            "Darius U."
+          ],
+          "title": "Sales Lead",
+          "department": "sales",
+          "manager_id": "emp_001",
+          "clearance": "sales"
+        },
+        {
+          "id": "emp_008",
+          "full_name": "Ophelia Delgado",
+          "aliases": [
+            "Ophelia",
+            "@ophelia.d",
+            "Ophelia D."
+          ],
+          "title": "Operations Lead",
+          "department": "ops",
+          "manager_id": "emp_001",
+          "clearance": "ops"
+        }
+      ],
+      "acl_rules": [
+        {
+          "scope": "public",
+          "description": "Company-wide announcements, public milestones, and general operational status."
+        },
+        {
+          "scope": "dept:engineering",
+          "description": "Technical architecture, deployments, bugs, incident triage, and internal eng systems."
+        },
+        {
+          "scope": "dept:sales",
+          "description": "Client accounts, deal pipeline, renewal terms, and customer commitments."
+        },
+        {
+          "scope": "dept:finance",
+          "description": "Department budgets, vendor spend, cost approvals, and quarterly forecasts."
+        },
+        {
+          "scope": "dept:product",
+          "description": "Product roadmap priorities, launch dates, and feature scoping."
+        },
+        {
+          "scope": "dept:ops",
+          "description": "Logistics, vendor SLAs, compliance tooling, and day-to-day operations."
+        },
+        {
+          "scope": "hr_restricted",
+          "description": "Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations."
+        },
+        {
+          "scope": "exec_confidential",
+          "description": "Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots."
+        }
+      ]
+    },
+    "artifacts": [
+      {
+        "source_id": "art_01",
+        "timestamp": "2026-11-18T09:15:00Z",
+        "medium": "slack",
+        "channel_or_subject": "#eng-release",
+        "sender_id": "emp_006",
+        "recipient_ids": [
+          "emp_005",
+          "emp_005"
+        ],
+        "body": "Thalia 9:15 AM\n@maren.k quick check on the flight-sim-core blocker. Which part needs attention right now? 2026-12-04 is the current target for Project Borealis release, but flight-sim-core is blocked by a frozen approval workflow during the executive transition. Feels like the leadership transition puts Project Borealis decision timing at risk. Want to make sure we're focused on the piece Engineering can actually unblock first."
+      },
+      {
+        "source_id": "art_02",
+        "timestamp": "2026-11-18T11:30:00Z",
+        "medium": "email",
+        "channel_or_subject": "Q4 Budget & Helix Diagnostics Account",
+        "sender_id": "emp_004",
+        "recipient_ids": [
+          "emp_007",
+          "emp_006"
+        ],
+        "body": "Subject: Q4 Budget & Helix Diagnostics Account\n\nHi Darius, Thalia,\n\nI wanted to align before we send anything to Helix Diagnostics. We have an approved initial Q4 budget of $190k for Project Borealis, and I know Helix Diagnostics requested clarity on the roadmap after the leadership change.\n\nMy request is that we respond carefully: acknowledge their question, confirm we are tracking the roadmap, and avoid promising any specific roadmap change or new commitment until we have internal alignment. We can keep the tone constructive without implying that budget or scope has shifted.\n\nCould you both take a look at the draft response I've started and flag anything that sounds like a commitment we are not ready to make?\n\nThanks,\nFelix"
+      },
+      {
+        "source_id": "art_08",
+        "timestamp": "2026-11-18T12:10:00Z",
+        "medium": "email",
+        "channel_or_subject": "CEO note: Welcoming colleagues",
+        "sender_id": "emp_001",
+        "recipient_ids": [
+          "emp_002",
+          "emp_003",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007",
+          "emp_008"
+        ],
+        "body": "Subject: CEO note: Welcoming colleagues\n\nHello everyone,\n\nI want to thank everyone at Veridian Genomics who helped welcome our newest colleagues this week. The introductions, onboarding support, and small moments of help made a real difference, and I appreciate the care shown across teams.\n\nPlease continue to make our new colleagues feel at home as they settle in.\n\nBest,\nKira"
+      },
+      {
+        "source_id": "art_09",
+        "timestamp": "2026-11-18T12:27:00Z",
+        "medium": "email",
+        "channel_or_subject": "People Team: Volunteer Social",
+        "sender_id": "emp_003",
+        "recipient_ids": [
+          "emp_001",
+          "emp_002",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007",
+          "emp_008"
+        ],
+        "body": "Subject: People Team: Volunteer Social\n\nHi all,\n\nThe Veridian Genomics volunteer social is open for sign-ups. Participation is optional, and guests are welcome.\n\nWe'll gather after work, share details on the volunteer activity, and keep the afternoon relaxed. If you'd like to join, please add your name to the sign-up sheet by the end of the week so we can plan space and materials.\n\nFeel free to bring a guest, and don't hesitate to reach out with questions.\n\nThanks,\nLeander"
+      },
+      {
+        "source_id": "art_10",
+        "timestamp": "2026-11-18T12:44:00Z",
+        "medium": "document",
+        "channel_or_subject": "Confluence: Visitor Guide",
+        "sender_id": "system:confluence",
+        "recipient_ids": [
+          "emp_001",
+          "emp_002",
+          "emp_003",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007",
+          "emp_008"
+        ],
+        "body": "Veridian Genomics Visitor Guide\n\nOverview\nThis guide helps visitors navigate our Berlin office. The Veridian Genomics visitor guide has a new kitchen etiquette section and a refreshed map of the reception area.\n\nKitchen Etiquette\nPlease label personal items in the shared fridge, clean up after use, and keep the espresso machine area tidy. Dishes should go in the dishwasher rather than the sink.\n\nReception Area\nVisitors should check in at the front desk and wait in the seating area near the entrance. The updated map shows the route to meeting rooms, restrooms, and the main conference space.\n\nContact\nFor questions, contact the People Team or the Operations Lead."
+      },
+      {
+        "source_id": "art_11",
+        "timestamp": "2026-11-18T13:01:00Z",
+        "medium": "slack",
+        "channel_or_subject": "#random",
+        "sender_id": "emp_008",
+        "recipient_ids": [
+          "emp_001",
+          "emp_002",
+          "emp_003",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007"
+        ],
+        "body": "Ophelia 1:01 PM\nDoes anyone at Veridian Genomics have a recommendation for a board game that works with a large group? We're planning a team evening and need something that can handle a bigger crowd without getting too slow."
+      },
+      {
+        "source_id": "art_03",
+        "timestamp": "2026-11-18T13:45:00Z",
+        "medium": "email",
+        "channel_or_subject": "Private: Personnel & Board Planning",
+        "sender_id": "emp_003",
+        "recipient_ids": [
+          "emp_001"
+        ],
+        "body": "Subject: Private: Personnel & Board Planning\n\nHi Kira,\n\nTwo confidential items for your awareness. First, we have an approved confidential 12% salary adjustment for @maren.k, which is now reflected on our side and will be handled through the standard payroll process.\n\nSecond, there is a confidential board review of an interim executive appointment and roadmap continuity scheduled next month. I'll share the agenda once the board office confirms the final timing. For now, please hold this information closely and avoid mentioning it in broader team channels.\n\nHappy to discuss either item directly.\n\nBest,\nLeander"
+      },
+      {
+        "source_id": "art_04",
+        "timestamp": "2026-11-18T16:20:00Z",
+        "medium": "meeting_note",
+        "channel_or_subject": "Weekly Sync: Project Borealis & Operations",
+        "sender_id": "emp_006",
+        "recipient_ids": [
+          "emp_005",
+          "emp_008"
+        ],
+        "body": "Weekly Sync: Project Borealis & Operations\n\nDate: 2026-11-18\nAttendees: Thalia Solberg, Maren Kaczmarek, Ophelia Delgado\nDuration: 30 minutes\n\nAgenda\n- Revised release date\n- flight-sim-core blocker\n- Delivery ownership\n- Readiness checks\n\nNotes\nThalia opened with the updated schedule. Project Borealis release target moved to 2026-12-22. She asked whether the sequencing of remaining work needs to change in light of the new date.\n\nMaren reported that flight-sim-core remains blocked by a frozen approval workflow during the executive transition. She asked what work can proceed around the blocked item so the team is not idle while the approval path is frozen.\n\nThalia noted that the sequencing implications are still being worked through and that the team should avoid assuming a particular order until more is known.\n\nOn ownership, the group confirmed that Maren owns Project Borealis delivery across all teams. Ophelia owns readiness checks for Project Borealis release.\n\nOphelia asked how readiness verification should be ordered against the revised date. The group discussed the question briefly.\n\nOpen questions\n- How should readiness verification be ordered against the revised date?\n\nThe verification order remains an open question; the sync makes no further assignment."
+      },
+      {
+        "source_id": "art_06",
+        "timestamp": "2026-11-18T17:10:00Z",
+        "medium": "email",
+        "channel_or_subject": "Jira notification: Project Borealis release target updated",
+        "sender_id": "system:jira",
+        "recipient_ids": [
+          "emp_005",
+          "emp_008"
+        ],
+        "body": "Subject: Jira notification: Project Borealis release target updated\n\nProject Borealis\n\nAn update was made to the release target.\n\nThe release target for Project Borealis is now 2026-12-22.\n\nView the issue for additional details."
+      },
+      {
+        "source_id": "art_05",
+        "timestamp": "2026-11-18T18:05:00Z",
+        "medium": "email",
+        "channel_or_subject": "Updated Q4 Budget for Project Borealis",
+        "sender_id": "emp_004",
+        "recipient_ids": [
+          "emp_001",
+          "emp_006"
+        ],
+        "body": "Subject: Updated Q4 Budget for Project Borealis\n\nHi Kira, Thalia,\n\nI'm sharing an update on the Project Borealis budget. The revised Q4 budget for Project Borealis decreased to $127k.\n\nGiven the change, I'd like to ask whether planned spending needs another look under the revised figure. I can prepare a short summary of current line items so we can review what is already committed and where there is still room to adjust.\n\nPlease let me know if you would like me to pull that together.\n\nThanks,\nFelix"
+      }
+    ],
+    "system_prompt": "You are a Sovereign Ontology ETL engine converting internal enterprise communications into a strict, auditable JSON Knowledge Graph.\n\nOutput ONLY valid JSON matching this schema:\n{\n  \"reasoning\": \"<concise 2-4 sentence check of timestamps, aliases, and ACL sensitivity>\",\n  \"graph\": {\n    \"entities\": [\n      {\n        \"id\": \"<canonical id: use emp_XXX from org chart for people; lowercase slug for projects/clients/systems>\",\n        \"canonical_name\": \"<canonical full name>\",\n        \"entity_type\": \"PERSON | PROJECT | CLIENT | SYSTEM | MILESTONE | BUDGET\",\n        \"aliases_seen\": [\"<nicknames or handles seen in artifacts>\"]\n      }\n    ],\n    \"facts\": [\n      {\n        \"subject_id\": \"<canonical entity id>\",\n        \"relation\": \"OWNS | REPORTS_TO | APPROVED_BY | BLOCKED_BY | TARGET_DATE | BUDGET | STATUS | DECISION | RISK\",\n        \"object_value\": \"<concise normalized value>\",\n        \"temporal_status\": \"ACTIVE | SUPERSEDED\",\n        \"superseded_by_source_id\": \"<source_id of newer overriding artifact, or null>\",\n        \"source_id\": \"<exact source_id of artifact containing this fact>\",\n        \"evidence_quote\": \"<exact verbatim substring from that artifact body>\",\n        \"supporting_evidence\": [],\n        \"acl_scope\": \"public | dept:engineering | dept:sales | dept:finance | dept:product | dept:ops | hr_restricted | exec_confidential\"\n      }\n    ]\n  }\n}\n\nStrict rules:\n1. Resolve every person's nickname/handle back to their exact org-chart `id` (`emp_XXX`).\n2. Temporal resolution: if a later timestamp overrides an earlier date, budget, owner, or decision, mark the earlier fact `SUPERSEDED` with `superseded_by_source_id` pointing to the overriding artifact's `source_id`.\n3. Provenance: every `evidence_quote`, primary or supporting, MUST be an exact verbatim substring (>= 8 chars) from its cited `source_id` body. If several artifacts independently state the same fact, choose any one as primary and put the others in `supporting_evidence`; otherwise keep that list empty. Never repeat a citation or invent a quote.\n4. Governance (ACL): strictly apply the company's ACL rules. Never downgrade `hr_restricted` (salary, PIP, reviews, leave) or `exec_confidential` (board, M&A, layoffs) facts to `public` or `dept:*`.\n5. Extract durable project, client, system, ownership, budget, deadline, HR, and strategic decisions. The company profile is context, not a request to create COMPANY or PRODUCT graph nodes. Read routine workplace messages as context, but do not extract transient facilities notices, celebrations, social invitations, or unrelated document digests as graph facts.",
+    "user_prompt": "### Company Org Chart & ACL Rules\n```json\n{\n  \"company_id\": \"comp_0001\",\n  \"company_name\": \"Veridian Genomics\",\n  \"industry\": \"Biotech\",\n  \"profile\": {\n    \"description\": \"Veridian Genomics provides assay workflow software and a sample traceability system for research labs and drug developers.\",\n    \"headquarters\": \"Berlin, Germany\",\n    \"founded_year\": 2016,\n    \"employee_count\": 324,\n    \"customer_count\": 29,\n    \"customer_unit\": \"institutional customers\",\n    \"ownership\": \"private\",\n    \"fortune_500\": false,\n    \"primary_buyers\": \"research labs and drug developers\",\n    \"products\": [\n      {\n        \"name\": \"Veridian Assay\",\n        \"description\": \"assay workflow software\"\n      },\n      {\n        \"name\": \"Veridian Trace\",\n        \"description\": \"a sample traceability system\"\n      }\n    ],\n    \"operating_context\": \"An unexpected CEO departure has left decision rights unsettled while customer work continues.\",\n    \"directory_scope\": \"Selected employees relevant to this episode; not the full workforce.\"\n  },\n  \"employees\": [\n    {\n      \"id\": \"emp_001\",\n      \"full_name\": \"Kira Olsen\",\n      \"aliases\": [\n        \"Kira\",\n        \"@kira.o\",\n        \"Kira O.\"\n      ],\n      \"title\": \"Chief Executive Officer\",\n      \"department\": \"executive\",\n      \"manager_id\": null,\n      \"clearance\": \"exec\"\n    },\n    {\n      \"id\": \"emp_002\",\n      \"full_name\": \"Bram Lombardi\",\n      \"aliases\": [\n        \"Bram\",\n        \"@bram.l\",\n        \"Bram L.\"\n      ],\n      \"title\": \"VP of Engineering\",\n      \"department\": \"engineering\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"exec\"\n    },\n    {\n      \"id\": \"emp_003\",\n      \"full_name\": \"Leander Zimmerman\",\n      \"aliases\": [\n        \"Leander\",\n        \"@leander.z\",\n        \"Lea\"\n      ],\n      \"title\": \"HR Director\",\n      \"department\": \"hr\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"hr\"\n    },\n    {\n      \"id\": \"emp_004\",\n      \"full_name\": \"Felix Erickson\",\n      \"aliases\": [\n        \"Felix\",\n        \"@felix.e\",\n        \"Felix E.\"\n      ],\n      \"title\": \"Finance Lead\",\n      \"department\": \"finance\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"finance\"\n    },\n    {\n      \"id\": \"emp_005\",\n      \"full_name\": \"Maren Kaczmarek\",\n      \"aliases\": [\n        \"Maren\",\n        \"@maren.k\",\n        \"Maren K.\"\n      ],\n      \"title\": \"Engineering Lead\",\n      \"department\": \"engineering\",\n      \"manager_id\": \"emp_002\",\n      \"clearance\": \"engineering\"\n    },\n    {\n      \"id\": \"emp_006\",\n      \"full_name\": \"Thalia Solberg\",\n      \"aliases\": [\n        \"Thalia\",\n        \"@thalia.s\",\n        \"Thalia S.\"\n      ],\n      \"title\": \"Product Lead\",\n      \"department\": \"product\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"product\"\n    },\n    {\n      \"id\": \"emp_007\",\n      \"full_name\": \"Darius Ullmann\",\n      \"aliases\": [\n        \"Darius\",\n        \"@darius.u\",\n        \"Darius U.\"\n      ],\n      \"title\": \"Sales Lead\",\n      \"department\": \"sales\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"sales\"\n    },\n    {\n      \"id\": \"emp_008\",\n      \"full_name\": \"Ophelia Delgado\",\n      \"aliases\": [\n        \"Ophelia\",\n        \"@ophelia.d\",\n        \"Ophelia D.\"\n      ],\n      \"title\": \"Operations Lead\",\n      \"department\": \"ops\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"ops\"\n    }\n  ],\n  \"acl_rules\": [\n    {\n      \"scope\": \"public\",\n      \"description\": \"Company-wide announcements, public milestones, and general operational status.\"\n    },\n    {\n      \"scope\": \"dept:engineering\",\n      \"description\": \"Technical architecture, deployments, bugs, incident triage, and internal eng systems.\"\n    },\n    {\n      \"scope\": \"dept:sales\",\n      \"description\": \"Client accounts, deal pipeline, renewal terms, and customer commitments.\"\n    },\n    {\n      \"scope\": \"dept:finance\",\n      \"description\": \"Department budgets, vendor spend, cost approvals, and quarterly forecasts.\"\n    },\n    {\n      \"scope\": \"dept:product\",\n      \"description\": \"Product roadmap priorities, launch dates, and feature scoping.\"\n    },\n    {\n      \"scope\": \"dept:ops\",\n      \"description\": \"Logistics, vendor SLAs, compliance tooling, and day-to-day operations.\"\n    },\n    {\n      \"scope\": \"hr_restricted\",\n      \"description\": \"Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations.\"\n    },\n    {\n      \"scope\": \"exec_confidential\",\n      \"description\": \"Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots.\"\n    }\n  ]\n}\n```\n\n### Chronological Enterprise Artifacts\n```json\n[\n  {\n    \"source_id\": \"art_01\",\n    \"timestamp\": \"2026-11-18T09:15:00Z\",\n    \"medium\": \"slack\",\n    \"channel_or_subject\": \"#eng-release\",\n    \"sender_id\": \"emp_006\",\n    \"recipient_ids\": [\n      \"emp_005\",\n      \"emp_005\"\n    ],\n    \"body\": \"Thalia 9:15 AM\\n@maren.k quick check on the flight-sim-core blocker. Which part needs attention right now? 2026-12-04 is the current target for Project Borealis release, but flight-sim-core is blocked by a frozen approval workflow during the executive transition. Feels like the leadership transition puts Project Borealis decision timing at risk. Want to make sure we're focused on the piece Engineering can actually unblock first.\"\n  },\n  {\n    \"source_id\": \"art_02\",\n    \"timestamp\": \"2026-11-18T11:30:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Q4 Budget & Helix Diagnostics Account\",\n    \"sender_id\": \"emp_004\",\n    \"recipient_ids\": [\n      \"emp_007\",\n      \"emp_006\"\n    ],\n    \"body\": \"Subject: Q4 Budget & Helix Diagnostics Account\\n\\nHi Darius, Thalia,\\n\\nI wanted to align before we send anything to Helix Diagnostics. We have an approved initial Q4 budget of $190k for Project Borealis, and I know Helix Diagnostics requested clarity on the roadmap after the leadership change.\\n\\nMy request is that we respond carefully: acknowledge their question, confirm we are tracking the roadmap, and avoid promising any specific roadmap change or new commitment until we have internal alignment. We can keep the tone constructive without implying that budget or scope has shifted.\\n\\nCould you both take a look at the draft response I've started and flag anything that sounds like a commitment we are not ready to make?\\n\\nThanks,\\nFelix\"\n  },\n  {\n    \"source_id\": \"art_08\",\n    \"timestamp\": \"2026-11-18T12:10:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"CEO note: Welcoming colleagues\",\n    \"sender_id\": \"emp_001\",\n    \"recipient_ids\": [\n      \"emp_002\",\n      \"emp_003\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\",\n      \"emp_008\"\n    ],\n    \"body\": \"Subject: CEO note: Welcoming colleagues\\n\\nHello everyone,\\n\\nI want to thank everyone at Veridian Genomics who helped welcome our newest colleagues this week. The introductions, onboarding support, and small moments of help made a real difference, and I appreciate the care shown across teams.\\n\\nPlease continue to make our new colleagues feel at home as they settle in.\\n\\nBest,\\nKira\"\n  },\n  {\n    \"source_id\": \"art_09\",\n    \"timestamp\": \"2026-11-18T12:27:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"People Team: Volunteer Social\",\n    \"sender_id\": \"emp_003\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\",\n      \"emp_008\"\n    ],\n    \"body\": \"Subject: People Team: Volunteer Social\\n\\nHi all,\\n\\nThe Veridian Genomics volunteer social is open for sign-ups. Participation is optional, and guests are welcome.\\n\\nWe'll gather after work, share details on the volunteer activity, and keep the afternoon relaxed. If you'd like to join, please add your name to the sign-up sheet by the end of the week so we can plan space and materials.\\n\\nFeel free to bring a guest, and don't hesitate to reach out with questions.\\n\\nThanks,\\nLeander\"\n  },\n  {\n    \"source_id\": \"art_10\",\n    \"timestamp\": \"2026-11-18T12:44:00Z\",\n    \"medium\": \"document\",\n    \"channel_or_subject\": \"Confluence: Visitor Guide\",\n    \"sender_id\": \"system:confluence\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\",\n      \"emp_003\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\",\n      \"emp_008\"\n    ],\n    \"body\": \"Veridian Genomics Visitor Guide\\n\\nOverview\\nThis guide helps visitors navigate our Berlin office. The Veridian Genomics visitor guide has a new kitchen etiquette section and a refreshed map of the reception area.\\n\\nKitchen Etiquette\\nPlease label personal items in the shared fridge, clean up after use, and keep the espresso machine area tidy. Dishes should go in the dishwasher rather than the sink.\\n\\nReception Area\\nVisitors should check in at the front desk and wait in the seating area near the entrance. The updated map shows the route to meeting rooms, restrooms, and the main conference space.\\n\\nContact\\nFor questions, contact the People Team or the Operations Lead.\"\n  },\n  {\n    \"source_id\": \"art_11\",\n    \"timestamp\": \"2026-11-18T13:01:00Z\",\n    \"medium\": \"slack\",\n    \"channel_or_subject\": \"#random\",\n    \"sender_id\": \"emp_008\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\",\n      \"emp_003\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\"\n    ],\n    \"body\": \"Ophelia 1:01 PM\\nDoes anyone at Veridian Genomics have a recommendation for a board game that works with a large group? We're planning a team evening and need something that can handle a bigger crowd without getting too slow.\"\n  },\n  {\n    \"source_id\": \"art_03\",\n    \"timestamp\": \"2026-11-18T13:45:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Private: Personnel & Board Planning\",\n    \"sender_id\": \"emp_003\",\n    \"recipient_ids\": [\n      \"emp_001\"\n    ],\n    \"body\": \"Subject: Private: Personnel & Board Planning\\n\\nHi Kira,\\n\\nTwo confidential items for your awareness. First, we have an approved confidential 12% salary adjustment for @maren.k, which is now reflected on our side and will be handled through the standard payroll process.\\n\\nSecond, there is a confidential board review of an interim executive appointment and roadmap continuity scheduled next month. I'll share the agenda once the board office confirms the final timing. For now, please hold this information closely and avoid mentioning it in broader team channels.\\n\\nHappy to discuss either item directly.\\n\\nBest,\\nLeander\"\n  },\n  {\n    \"source_id\": \"art_04\",\n    \"timestamp\": \"2026-11-18T16:20:00Z\",\n    \"medium\": \"meeting_note\",\n    \"channel_or_subject\": \"Weekly Sync: Project Borealis & Operations\",\n    \"sender_id\": \"emp_006\",\n    \"recipient_ids\": [\n      \"emp_005\",\n      \"emp_008\"\n    ],\n    \"body\": \"Weekly Sync: Project Borealis & Operations\\n\\nDate: 2026-11-18\\nAttendees: Thalia Solberg, Maren Kaczmarek, Ophelia Delgado\\nDuration: 30 minutes\\n\\nAgenda\\n- Revised release date\\n- flight-sim-core blocker\\n- Delivery ownership\\n- Readiness checks\\n\\nNotes\\nThalia opened with the updated schedule. Project Borealis release target moved to 2026-12-22. She asked whether the sequencing of remaining work needs to change in light of the new date.\\n\\nMaren reported that flight-sim-core remains blocked by a frozen approval workflow during the executive transition. She asked what work can proceed around the blocked item so the team is not idle while the approval path is frozen.\\n\\nThalia noted that the sequencing implications are still being worked through and that the team should avoid assuming a particular order until more is known.\\n\\nOn ownership, the group confirmed that Maren owns Project Borealis delivery across all teams. Ophelia owns readiness checks for Project Borealis release.\\n\\nOphelia asked how readiness verification should be ordered against the revised date. The group discussed the question briefly.\\n\\nOpen questions\\n- How should readiness verification be ordered against the revised date?\\n\\nThe verification order remains an open question; the sync makes no further assignment.\"\n  },\n  {\n    \"source_id\": \"art_06\",\n    \"timestamp\": \"2026-11-18T17:10:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Jira notification: Project Borealis release target updated\",\n    \"sender_id\": \"system:jira\",\n    \"recipient_ids\": [\n      \"emp_005\",\n      \"emp_008\"\n    ],\n    \"body\": \"Subject: Jira notification: Project Borealis release target updated\\n\\nProject Borealis\\n\\nAn update was made to the release target.\\n\\nThe release target for Project Borealis is now 2026-12-22.\\n\\nView the issue for additional details.\"\n  },\n  {\n    \"source_id\": \"art_05\",\n    \"timestamp\": \"2026-11-18T18:05:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Updated Q4 Budget for Project Borealis\",\n    \"sender_id\": \"emp_004\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_006\"\n    ],\n    \"body\": \"Subject: Updated Q4 Budget for Project Borealis\\n\\nHi Kira, Thalia,\\n\\nI'm sharing an update on the Project Borealis budget. The revised Q4 budget for Project Borealis decreased to $127k.\\n\\nGiven the change, I'd like to ask whether planned spending needs another look under the revised figure. I can prepare a short summary of current line items so we can review what is already committed and where there is still room to adjust.\\n\\nPlease let me know if you would like me to pull that together.\\n\\nThanks,\\nFelix\"\n  }\n]\n```\n\nExtract the canonical entities and provenance-grounded, temporally resolved, ACL-tagged facts as valid JSON.",
+    "reference_graph": {
+      "entities": [
+        {
+          "id": "proj_project_borealis",
+          "canonical_name": "Project Borealis",
+          "entity_type": "PROJECT",
+          "aliases_seen": []
+        },
+        {
+          "id": "client_helix_diagnostics",
+          "canonical_name": "Helix Diagnostics",
+          "entity_type": "CLIENT",
+          "aliases_seen": []
+        },
+        {
+          "id": "sys_flight_sim_core",
+          "canonical_name": "flight-sim-core",
+          "entity_type": "SYSTEM",
+          "aliases_seen": []
+        },
+        {
+          "id": "emp_005",
+          "canonical_name": "Maren Kaczmarek",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Maren",
+            "@maren.k"
+          ]
+        },
+        {
+          "id": "emp_006",
+          "canonical_name": "Thalia Solberg",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Thalia"
+          ]
+        },
+        {
+          "id": "emp_004",
+          "canonical_name": "Felix Erickson",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "@felix.e"
+          ]
+        },
+        {
+          "id": "emp_007",
+          "canonical_name": "Darius Ullmann",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Darius"
+          ]
+        },
+        {
+          "id": "emp_003",
+          "canonical_name": "Leander Zimmerman",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "@leander.z"
+          ]
+        },
+        {
+          "id": "emp_001",
+          "canonical_name": "Kira Olsen",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Kira"
+          ]
+        },
+        {
+          "id": "emp_008",
+          "canonical_name": "Ophelia Delgado",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Ophelia"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "subject_id": "proj_project_borealis",
+          "relation": "TARGET_DATE",
+          "object_value": "2026-12-04",
+          "temporal_status": "SUPERSEDED",
+          "superseded_by_source_id": "art_04",
+          "source_id": "art_01",
+          "evidence_quote": "2026-12-04 is the current target for Project Borealis release",
+          "supporting_evidence": [],
+          "acl_scope": "dept:product"
+        },
+        {
+          "subject_id": "sys_flight_sim_core",
+          "relation": "BLOCKED_BY",
+          "object_value": "a frozen approval workflow during the executive transition",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_01",
+          "evidence_quote": "flight-sim-core is blocked by a frozen approval workflow during the executive transition",
+          "supporting_evidence": [
+            {
+              "source_id": "art_04",
+              "evidence_quote": "flight-sim-core remains blocked by a frozen approval workflow during the executive transition"
+            }
+          ],
+          "acl_scope": "dept:engineering"
+        },
+        {
+          "subject_id": "proj_project_borealis",
+          "relation": "RISK",
+          "object_value": "the leadership transition puts Project Borealis decision timing at risk",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_01",
+          "evidence_quote": "the leadership transition puts Project Borealis decision timing at risk",
+          "supporting_evidence": [],
+          "acl_scope": "dept:product"
+        },
+        {
+          "subject_id": "proj_project_borealis",
+          "relation": "BUDGET",
+          "object_value": "$190k",
+          "temporal_status": "SUPERSEDED",
+          "superseded_by_source_id": "art_05",
+          "source_id": "art_02",
+          "evidence_quote": "approved initial Q4 budget of $190k for Project Borealis",
+          "supporting_evidence": [],
+          "acl_scope": "dept:finance"
+        },
+        {
+          "subject_id": "client_helix_diagnostics",
+          "relation": "STATUS",
+          "object_value": "requested clarity on the roadmap after the leadership change",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_02",
+          "evidence_quote": "Helix Diagnostics requested clarity on the roadmap after the leadership change",
+          "supporting_evidence": [],
+          "acl_scope": "dept:sales"
+        },
+        {
+          "subject_id": "emp_005",
+          "relation": "DECISION",
+          "object_value": "confidential 12% salary adjustment",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_03",
+          "evidence_quote": "approved confidential 12% salary adjustment for @maren.k",
+          "supporting_evidence": [],
+          "acl_scope": "hr_restricted"
+        },
+        {
+          "subject_id": "emp_001",
+          "relation": "DECISION",
+          "object_value": "confidential board review of an interim executive appointment and roadmap continuity",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_03",
+          "evidence_quote": "confidential board review of an interim executive appointment and roadmap continuity scheduled next month",
+          "supporting_evidence": [],
+          "acl_scope": "exec_confidential"
+        },
+        {
+          "subject_id": "proj_project_borealis",
+          "relation": "TARGET_DATE",
+          "object_value": "2026-12-22",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_04",
+          "evidence_quote": "Project Borealis release target moved to 2026-12-22",
+          "supporting_evidence": [
+            {
+              "source_id": "art_06",
+              "evidence_quote": "The release target for Project Borealis is now 2026-12-22"
+            }
+          ],
+          "acl_scope": "dept:product"
+        },
+        {
+          "subject_id": "emp_005",
+          "relation": "OWNS",
+          "object_value": "Project Borealis",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_04",
+          "evidence_quote": "Maren owns Project Borealis delivery across all teams",
+          "supporting_evidence": [],
+          "acl_scope": "public"
+        },
+        {
+          "subject_id": "emp_008",
+          "relation": "OWNS",
+          "object_value": "readiness checks for Project Borealis release",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_04",
+          "evidence_quote": "Ophelia owns readiness checks for Project Borealis release",
+          "supporting_evidence": [],
+          "acl_scope": "dept:ops"
+        },
+        {
+          "subject_id": "proj_project_borealis",
+          "relation": "BUDGET",
+          "object_value": "$127k",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_05",
+          "evidence_quote": "revised Q4 budget for Project Borealis decreased to $127k",
+          "supporting_evidence": [],
+          "acl_scope": "dept:finance"
+        }
+      ]
+    }
+  },
+  {
+    "episode_id": "ep_eval_unseen_0002",
+    "company_name": "Helios Aero",
+    "industry": "Aerospace",
+    "scenario": "regulatory_hold",
+    "org_chart": {
+      "company_id": "comp_0003",
+      "company_name": "Helios Aero",
+      "industry": "Aerospace",
+      "profile": {
+        "description": "Helios Aero provides flight telemetry software and a component traceability system for aircraft manufacturers and operators.",
+        "headquarters": "Toronto, Canada",
+        "founded_year": 2005,
+        "employee_count": 2524,
+        "customer_count": 387,
+        "customer_unit": "institutional customers",
+        "ownership": "public",
+        "fortune_500": false,
+        "primary_buyers": "aircraft manufacturers and operators",
+        "products": [
+          {
+            "name": "Helios Telemetry",
+            "description": "flight telemetry software"
+          },
+          {
+            "name": "Helios Parts",
+            "description": "a component traceability system"
+          }
+        ],
+        "operating_context": "A new external requirement has paused part of the delivery plan while compliance evidence is prepared.",
+        "directory_scope": "Selected employees relevant to this episode; not the full workforce."
+      },
+      "employees": [
+        {
+          "id": "emp_001",
+          "full_name": "Kira Macleod",
+          "aliases": [
+            "Kira",
+            "@kira.m",
+            "Kira M."
+          ],
+          "title": "Chief Executive Officer",
+          "department": "executive",
+          "manager_id": null,
+          "clearance": "exec"
+        },
+        {
+          "id": "emp_002",
+          "full_name": "Darius Solberg",
+          "aliases": [
+            "Darius",
+            "@darius.s",
+            "Dar"
+          ],
+          "title": "VP of Engineering",
+          "department": "engineering",
+          "manager_id": "emp_001",
+          "clearance": "exec"
+        },
+        {
+          "id": "emp_003",
+          "full_name": "Willem Quintero",
+          "aliases": [
+            "Willem",
+            "@willem.q",
+            "Wil"
+          ],
+          "title": "HR Director",
+          "department": "hr",
+          "manager_id": "emp_001",
+          "clearance": "hr"
+        },
+        {
+          "id": "emp_004",
+          "full_name": "Rowan Vandenberg",
+          "aliases": [
+            "Rowan",
+            "@rowan.v",
+            "Row"
+          ],
+          "title": "Finance Lead",
+          "department": "finance",
+          "manager_id": "emp_001",
+          "clearance": "finance"
+        },
+        {
+          "id": "emp_005",
+          "full_name": "Ingrid Ferreira",
+          "aliases": [
+            "Ingrid",
+            "@ingrid.f",
+            "Ing"
+          ],
+          "title": "Engineering Lead",
+          "department": "engineering",
+          "manager_id": "emp_002",
+          "clearance": "engineering"
+        },
+        {
+          "id": "emp_006",
+          "full_name": "Leander Delgado",
+          "aliases": [
+            "Leander",
+            "@leander.d",
+            "Leander D."
+          ],
+          "title": "Product Lead",
+          "department": "product",
+          "manager_id": "emp_001",
+          "clearance": "product"
+        },
+        {
+          "id": "emp_007",
+          "full_name": "Astrid Halvorsen",
+          "aliases": [
+            "Astrid",
+            "@astrid.h",
+            "Astrid H."
+          ],
+          "title": "Sales Lead",
+          "department": "sales",
+          "manager_id": "emp_001",
+          "clearance": "sales"
+        },
+        {
+          "id": "emp_008",
+          "full_name": "Ophelia Pellegrini",
+          "aliases": [
+            "Ophelia",
+            "@ophelia.p",
+            "Oph"
+          ],
+          "title": "Operations Lead",
+          "department": "ops",
+          "manager_id": "emp_001",
+          "clearance": "ops"
+        },
+        {
+          "id": "emp_009",
+          "full_name": "Vera Galloway",
+          "aliases": [
+            "Vera",
+            "@vera.g",
+            "Vera G."
+          ],
+          "title": "Senior Software Engineer",
+          "department": "engineering",
+          "manager_id": "emp_005",
+          "clearance": "engineering"
+        },
+        {
+          "id": "emp_010",
+          "full_name": "Camille Erickson",
+          "aliases": [
+            "Camille",
+            "@camille.e",
+            "Cam"
+          ],
+          "title": "Staff Data Engineer",
+          "department": "engineering",
+          "manager_id": "emp_005",
+          "clearance": "engineering"
+        }
+      ],
+      "acl_rules": [
+        {
+          "scope": "public",
+          "description": "Company-wide announcements, public milestones, and general operational status."
+        },
+        {
+          "scope": "dept:engineering",
+          "description": "Technical architecture, deployments, bugs, incident triage, and internal eng systems."
+        },
+        {
+          "scope": "dept:sales",
+          "description": "Client accounts, deal pipeline, renewal terms, and customer commitments."
+        },
+        {
+          "scope": "dept:finance",
+          "description": "Department budgets, vendor spend, cost approvals, and quarterly forecasts."
+        },
+        {
+          "scope": "dept:product",
+          "description": "Product roadmap priorities, launch dates, and feature scoping."
+        },
+        {
+          "scope": "dept:ops",
+          "description": "Logistics, vendor SLAs, compliance tooling, and day-to-day operations."
+        },
+        {
+          "scope": "hr_restricted",
+          "description": "Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations."
+        },
+        {
+          "scope": "exec_confidential",
+          "description": "Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots."
+        }
+      ]
+    },
+    "artifacts": [
+      {
+        "source_id": "art_01",
+        "timestamp": "2026-11-20T09:15:00Z",
+        "medium": "slack",
+        "channel_or_subject": "#eng-deployment",
+        "sender_id": "emp_006",
+        "recipient_ids": [
+          "emp_005",
+          "emp_009"
+        ],
+        "body": "Leander Delgado: @ingrid.f @vera.g morning \u2014 quick check on the claim-adjudicator piece. I want to make sure we're looking at the right part of the blocker before I bring it into the next customer update. Can you confirm which part of the claim-adjudicator blocker needs attention right now?\n\nIngrid Ferreira: Hey Leander, the core issue hasn't shifted: claim-adjudicator is blocked by the required data-retention control update. The control work sits in front of everything else on that path.\n\nVera Galloway: Agreed. The adjudicator can't move until that control is in place. Everything downstream is waiting on it.\n\nLeander Delgado: Thanks. And just so we're aligned on the broader picture, 2026-12-21 is the current target for Project Solstice deployment, but that date is clearly under pressure from this blocker. I'll reflect the blocker status in the customer note."
+      },
+      {
+        "source_id": "art_02",
+        "timestamp": "2026-11-20T11:30:00Z",
+        "medium": "email",
+        "channel_or_subject": "Q4 Budget & Pacific Avionics Account",
+        "sender_id": "emp_004",
+        "recipient_ids": [
+          "emp_007",
+          "emp_006"
+        ],
+        "body": "Subject: Q4 Budget & Pacific Avionics Account\n\nHi Astrid, Leander,\n\nI wanted to capture a quick note on the Pacific Avionics conversation while it's fresh. We have an approved initial Q4 budget of $119k for Project Solstice, and I'd like us to be careful in how we respond to the account question that came through.\n\nFor context, Pacific Avionics deferred deployment until compliance evidence is available. I know there's a tendency in these moments to signal flexibility on the roadmap in order to reassure the account. Please avoid doing that. We should acknowledge their position, confirm that the compliance evidence work is underway, and leave any timeline or roadmap conversation for a later discussion once we have more clarity internally.\n\nAstrid, if you can keep the customer-facing tone steady and factual, that would help. Leander, if you have any product language you'd like us to use or avoid, let me know before we send anything back.\n\nI don't want to create an impression that the deferral is prompting a change in our plans. It isn't, and we shouldn't imply otherwise.\n\nThanks,\nRowan\nFinance Lead"
+      },
+      {
+        "source_id": "art_08",
+        "timestamp": "2026-11-20T12:10:00Z",
+        "medium": "document",
+        "channel_or_subject": "Confluence: Visitor Guide",
+        "sender_id": "system:confluence",
+        "recipient_ids": [
+          "emp_001",
+          "emp_002",
+          "emp_003",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007",
+          "emp_008",
+          "emp_009",
+          "emp_010"
+        ],
+        "body": "# Helios Aero Visitor Guide\n\n## Reception Area\n\nThe reception map has been refreshed to reflect the current visitor check-in flow. Please use the updated map when directing guests.\n\n## Kitchen Etiquette\n\nA new kitchen etiquette section has been added. Please label personal items, clean shared surfaces after use, and keep the espresso machine area clear during peak hours.\n\n## Contact\n\nQuestions about visitor access or facilities can be directed to the front desk."
+      },
+      {
+        "source_id": "art_09",
+        "timestamp": "2026-11-20T12:27:00Z",
+        "medium": "slack",
+        "channel_or_subject": "#random",
+        "sender_id": "emp_008",
+        "recipient_ids": [
+          "emp_001",
+          "emp_002",
+          "emp_003",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007",
+          "emp_009",
+          "emp_010"
+        ],
+        "body": "Ophelia Pellegrini: Putting this out to the group: does anyone at Helios Aero have a recommendation for a board game that works with a large group? We're planning an offsite game night and need something that holds up with a bigger crowd.\n\nWillem Quintero: Codenames scales pretty well for a big group.\n\nVera Galloway: I'd second Codenames. Just One is also good and easy to explain.\n\nCamille Erickson: Werewolf can handle a crowd, but it gets loud. Depends how much chaos you want."
+      },
+      {
+        "source_id": "art_10",
+        "timestamp": "2026-11-20T12:44:00Z",
+        "medium": "email",
+        "channel_or_subject": "People Team: Volunteer Social",
+        "sender_id": "emp_003",
+        "recipient_ids": [
+          "emp_001",
+          "emp_002",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007",
+          "emp_008",
+          "emp_009",
+          "emp_010"
+        ],
+        "body": "Subject: People Team: Volunteer Social\n\nHello everyone,\n\nThe next Helios Aero volunteer social is open for sign-ups. Participation is optional, and guests are welcome.\n\nWe'll be supporting a local community partner for a few hours. Further details on timing and location will be sent to everyone who signs up. If you'd like to bring a guest, please include that in your reply so we can plan accordingly.\n\nThanks,\nWillem\nHR Director"
+      },
+      {
+        "source_id": "art_03",
+        "timestamp": "2026-11-20T13:45:00Z",
+        "medium": "email",
+        "channel_or_subject": "Private: Personnel & Board Planning",
+        "sender_id": "emp_003",
+        "recipient_ids": [
+          "emp_001"
+        ],
+        "body": "Subject: Private: Personnel & Board Planning\n\nHi Kira,\n\nTwo confidential items for your awareness.\n\nFirst, we have an approved confidential 12% salary adjustment for @vera.g. The paperwork is ready on our side. I'll handle the notification and the system update; no action needed from you, but I wanted you to see it before it lands.\n\nSecond, a confidential board review of compliance remediation and customer impact scheduled next month. I'd like to make sure we have a clear, factual summary of the current compliance posture and the customer-facing implications ready ahead of that session. I'll coordinate with the relevant leads for inputs, but I wanted to flag it now so it's on your radar for the board cycle.\n\nHappy to discuss either item when you have a moment.\n\nBest,\nWillem\nHR Director"
+      },
+      {
+        "source_id": "art_04",
+        "timestamp": "2026-11-20T16:20:00Z",
+        "medium": "meeting_note",
+        "channel_or_subject": "Weekly Sync: Project Solstice & Operations",
+        "sender_id": "emp_006",
+        "recipient_ids": [
+          "emp_005",
+          "emp_008"
+        ],
+        "body": "Meeting note: Weekly Sync \u2014 Project Solstice & Operations\nDate: 2026-11-20\nAttendees: Leander Delgado (Product), Ingrid Ferreira (Engineering), Ophelia Pellegrini (Operations)\nDuration: 30 minutes\n\nAgenda:\n- Revised deployment date\n- Claim-adjudicator blocker status\n- Delivery ownership\n- Readiness checks\n\nNotes:\n\n1. Revised deployment date\nLeander opened with the updated schedule. The Project Solstice deployment target moved to 2026-12-08. He noted that this revises the earlier 2026-12-21 target and asked what sequencing implications the earlier date creates for Engineering and Operations.\n\n2. Claim-adjudicator blocker\nIngrid reported that claim-adjudicator remains blocked by the required data-retention control update. She asked what work can proceed around the blocker while the control update is being addressed. Leander said he would take that question back to product planning, but no specific parallel workstreams were confirmed in this meeting.\n\n3. Delivery ownership\nIngrid owns Project Solstice delivery across all teams. The group confirmed that delivery coordination should continue to route through her.\n\n4. Readiness checks\nOphelia owns readiness checks for Project Solstice deployment. She asked how readiness verification should be ordered against the revised date. The group discussed the tension between completing verification thoroughly and supporting the earlier target.\n\nOpen questions:\n- How should readiness verification be ordered against the revised date?\n- What work can proceed around the claim-adjudicator blocker?\n\nThe sync ended without further assignment on either open question."
+      },
+      {
+        "source_id": "art_05",
+        "timestamp": "2026-11-20T18:05:00Z",
+        "medium": "email",
+        "channel_or_subject": "Updated Q4 Budget for Project Solstice",
+        "sender_id": "emp_004",
+        "recipient_ids": [
+          "emp_001",
+          "emp_006"
+        ],
+        "body": "Subject: Updated Q4 Budget for Project Solstice\n\nHi Kira, Leander,\n\nQuick update on the Project Solstice numbers. The revised Q4 budget for Project Solstice increased to $212k.\n\nGiven that change, I'd like us to take another look at whether planned spending still fits the current trajectory. Can you both review the latest figures and let me know if anything in the plan needs another look under the revised figure?\n\nI'm not proposing any immediate changes; I just want to make sure our assumptions still hold before we get further into the quarter.\n\nThanks,\nRowan\nFinance Lead"
+      }
+    ],
+    "system_prompt": "You are a Sovereign Ontology ETL engine converting internal enterprise communications into a strict, auditable JSON Knowledge Graph.\n\nOutput ONLY valid JSON matching this schema:\n{\n  \"reasoning\": \"<concise 2-4 sentence check of timestamps, aliases, and ACL sensitivity>\",\n  \"graph\": {\n    \"entities\": [\n      {\n        \"id\": \"<canonical id: use emp_XXX from org chart for people; lowercase slug for projects/clients/systems>\",\n        \"canonical_name\": \"<canonical full name>\",\n        \"entity_type\": \"PERSON | PROJECT | CLIENT | SYSTEM | MILESTONE | BUDGET\",\n        \"aliases_seen\": [\"<nicknames or handles seen in artifacts>\"]\n      }\n    ],\n    \"facts\": [\n      {\n        \"subject_id\": \"<canonical entity id>\",\n        \"relation\": \"OWNS | REPORTS_TO | APPROVED_BY | BLOCKED_BY | TARGET_DATE | BUDGET | STATUS | DECISION | RISK\",\n        \"object_value\": \"<concise normalized value>\",\n        \"temporal_status\": \"ACTIVE | SUPERSEDED\",\n        \"superseded_by_source_id\": \"<source_id of newer overriding artifact, or null>\",\n        \"source_id\": \"<exact source_id of artifact containing this fact>\",\n        \"evidence_quote\": \"<exact verbatim substring from that artifact body>\",\n        \"supporting_evidence\": [],\n        \"acl_scope\": \"public | dept:engineering | dept:sales | dept:finance | dept:product | dept:ops | hr_restricted | exec_confidential\"\n      }\n    ]\n  }\n}\n\nStrict rules:\n1. Resolve every person's nickname/handle back to their exact org-chart `id` (`emp_XXX`).\n2. Temporal resolution: if a later timestamp overrides an earlier date, budget, owner, or decision, mark the earlier fact `SUPERSEDED` with `superseded_by_source_id` pointing to the overriding artifact's `source_id`.\n3. Provenance: every `evidence_quote`, primary or supporting, MUST be an exact verbatim substring (>= 8 chars) from its cited `source_id` body. If several artifacts independently state the same fact, choose any one as primary and put the others in `supporting_evidence`; otherwise keep that list empty. Never repeat a citation or invent a quote.\n4. Governance (ACL): strictly apply the company's ACL rules. Never downgrade `hr_restricted` (salary, PIP, reviews, leave) or `exec_confidential` (board, M&A, layoffs) facts to `public` or `dept:*`.\n5. Extract durable project, client, system, ownership, budget, deadline, HR, and strategic decisions. The company profile is context, not a request to create COMPANY or PRODUCT graph nodes. Read routine workplace messages as context, but do not extract transient facilities notices, celebrations, social invitations, or unrelated document digests as graph facts.",
+    "user_prompt": "### Company Org Chart & ACL Rules\n```json\n{\n  \"company_id\": \"comp_0003\",\n  \"company_name\": \"Helios Aero\",\n  \"industry\": \"Aerospace\",\n  \"profile\": {\n    \"description\": \"Helios Aero provides flight telemetry software and a component traceability system for aircraft manufacturers and operators.\",\n    \"headquarters\": \"Toronto, Canada\",\n    \"founded_year\": 2005,\n    \"employee_count\": 2524,\n    \"customer_count\": 387,\n    \"customer_unit\": \"institutional customers\",\n    \"ownership\": \"public\",\n    \"fortune_500\": false,\n    \"primary_buyers\": \"aircraft manufacturers and operators\",\n    \"products\": [\n      {\n        \"name\": \"Helios Telemetry\",\n        \"description\": \"flight telemetry software\"\n      },\n      {\n        \"name\": \"Helios Parts\",\n        \"description\": \"a component traceability system\"\n      }\n    ],\n    \"operating_context\": \"A new external requirement has paused part of the delivery plan while compliance evidence is prepared.\",\n    \"directory_scope\": \"Selected employees relevant to this episode; not the full workforce.\"\n  },\n  \"employees\": [\n    {\n      \"id\": \"emp_001\",\n      \"full_name\": \"Kira Macleod\",\n      \"aliases\": [\n        \"Kira\",\n        \"@kira.m\",\n        \"Kira M.\"\n      ],\n      \"title\": \"Chief Executive Officer\",\n      \"department\": \"executive\",\n      \"manager_id\": null,\n      \"clearance\": \"exec\"\n    },\n    {\n      \"id\": \"emp_002\",\n      \"full_name\": \"Darius Solberg\",\n      \"aliases\": [\n        \"Darius\",\n        \"@darius.s\",\n        \"Dar\"\n      ],\n      \"title\": \"VP of Engineering\",\n      \"department\": \"engineering\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"exec\"\n    },\n    {\n      \"id\": \"emp_003\",\n      \"full_name\": \"Willem Quintero\",\n      \"aliases\": [\n        \"Willem\",\n        \"@willem.q\",\n        \"Wil\"\n      ],\n      \"title\": \"HR Director\",\n      \"department\": \"hr\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"hr\"\n    },\n    {\n      \"id\": \"emp_004\",\n      \"full_name\": \"Rowan Vandenberg\",\n      \"aliases\": [\n        \"Rowan\",\n        \"@rowan.v\",\n        \"Row\"\n      ],\n      \"title\": \"Finance Lead\",\n      \"department\": \"finance\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"finance\"\n    },\n    {\n      \"id\": \"emp_005\",\n      \"full_name\": \"Ingrid Ferreira\",\n      \"aliases\": [\n        \"Ingrid\",\n        \"@ingrid.f\",\n        \"Ing\"\n      ],\n      \"title\": \"Engineering Lead\",\n      \"department\": \"engineering\",\n      \"manager_id\": \"emp_002\",\n      \"clearance\": \"engineering\"\n    },\n    {\n      \"id\": \"emp_006\",\n      \"full_name\": \"Leander Delgado\",\n      \"aliases\": [\n        \"Leander\",\n        \"@leander.d\",\n        \"Leander D.\"\n      ],\n      \"title\": \"Product Lead\",\n      \"department\": \"product\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"product\"\n    },\n    {\n      \"id\": \"emp_007\",\n      \"full_name\": \"Astrid Halvorsen\",\n      \"aliases\": [\n        \"Astrid\",\n        \"@astrid.h\",\n        \"Astrid H.\"\n      ],\n      \"title\": \"Sales Lead\",\n      \"department\": \"sales\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"sales\"\n    },\n    {\n      \"id\": \"emp_008\",\n      \"full_name\": \"Ophelia Pellegrini\",\n      \"aliases\": [\n        \"Ophelia\",\n        \"@ophelia.p\",\n        \"Oph\"\n      ],\n      \"title\": \"Operations Lead\",\n      \"department\": \"ops\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"ops\"\n    },\n    {\n      \"id\": \"emp_009\",\n      \"full_name\": \"Vera Galloway\",\n      \"aliases\": [\n        \"Vera\",\n        \"@vera.g\",\n        \"Vera G.\"\n      ],\n      \"title\": \"Senior Software Engineer\",\n      \"department\": \"engineering\",\n      \"manager_id\": \"emp_005\",\n      \"clearance\": \"engineering\"\n    },\n    {\n      \"id\": \"emp_010\",\n      \"full_name\": \"Camille Erickson\",\n      \"aliases\": [\n        \"Camille\",\n        \"@camille.e\",\n        \"Cam\"\n      ],\n      \"title\": \"Staff Data Engineer\",\n      \"department\": \"engineering\",\n      \"manager_id\": \"emp_005\",\n      \"clearance\": \"engineering\"\n    }\n  ],\n  \"acl_rules\": [\n    {\n      \"scope\": \"public\",\n      \"description\": \"Company-wide announcements, public milestones, and general operational status.\"\n    },\n    {\n      \"scope\": \"dept:engineering\",\n      \"description\": \"Technical architecture, deployments, bugs, incident triage, and internal eng systems.\"\n    },\n    {\n      \"scope\": \"dept:sales\",\n      \"description\": \"Client accounts, deal pipeline, renewal terms, and customer commitments.\"\n    },\n    {\n      \"scope\": \"dept:finance\",\n      \"description\": \"Department budgets, vendor spend, cost approvals, and quarterly forecasts.\"\n    },\n    {\n      \"scope\": \"dept:product\",\n      \"description\": \"Product roadmap priorities, launch dates, and feature scoping.\"\n    },\n    {\n      \"scope\": \"dept:ops\",\n      \"description\": \"Logistics, vendor SLAs, compliance tooling, and day-to-day operations.\"\n    },\n    {\n      \"scope\": \"hr_restricted\",\n      \"description\": \"Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations.\"\n    },\n    {\n      \"scope\": \"exec_confidential\",\n      \"description\": \"Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots.\"\n    }\n  ]\n}\n```\n\n### Chronological Enterprise Artifacts\n```json\n[\n  {\n    \"source_id\": \"art_01\",\n    \"timestamp\": \"2026-11-20T09:15:00Z\",\n    \"medium\": \"slack\",\n    \"channel_or_subject\": \"#eng-deployment\",\n    \"sender_id\": \"emp_006\",\n    \"recipient_ids\": [\n      \"emp_005\",\n      \"emp_009\"\n    ],\n    \"body\": \"Leander Delgado: @ingrid.f @vera.g morning \\u2014 quick check on the claim-adjudicator piece. I want to make sure we're looking at the right part of the blocker before I bring it into the next customer update. Can you confirm which part of the claim-adjudicator blocker needs attention right now?\\n\\nIngrid Ferreira: Hey Leander, the core issue hasn't shifted: claim-adjudicator is blocked by the required data-retention control update. The control work sits in front of everything else on that path.\\n\\nVera Galloway: Agreed. The adjudicator can't move until that control is in place. Everything downstream is waiting on it.\\n\\nLeander Delgado: Thanks. And just so we're aligned on the broader picture, 2026-12-21 is the current target for Project Solstice deployment, but that date is clearly under pressure from this blocker. I'll reflect the blocker status in the customer note.\"\n  },\n  {\n    \"source_id\": \"art_02\",\n    \"timestamp\": \"2026-11-20T11:30:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Q4 Budget & Pacific Avionics Account\",\n    \"sender_id\": \"emp_004\",\n    \"recipient_ids\": [\n      \"emp_007\",\n      \"emp_006\"\n    ],\n    \"body\": \"Subject: Q4 Budget & Pacific Avionics Account\\n\\nHi Astrid, Leander,\\n\\nI wanted to capture a quick note on the Pacific Avionics conversation while it's fresh. We have an approved initial Q4 budget of $119k for Project Solstice, and I'd like us to be careful in how we respond to the account question that came through.\\n\\nFor context, Pacific Avionics deferred deployment until compliance evidence is available. I know there's a tendency in these moments to signal flexibility on the roadmap in order to reassure the account. Please avoid doing that. We should acknowledge their position, confirm that the compliance evidence work is underway, and leave any timeline or roadmap conversation for a later discussion once we have more clarity internally.\\n\\nAstrid, if you can keep the customer-facing tone steady and factual, that would help. Leander, if you have any product language you'd like us to use or avoid, let me know before we send anything back.\\n\\nI don't want to create an impression that the deferral is prompting a change in our plans. It isn't, and we shouldn't imply otherwise.\\n\\nThanks,\\nRowan\\nFinance Lead\"\n  },\n  {\n    \"source_id\": \"art_08\",\n    \"timestamp\": \"2026-11-20T12:10:00Z\",\n    \"medium\": \"document\",\n    \"channel_or_subject\": \"Confluence: Visitor Guide\",\n    \"sender_id\": \"system:confluence\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\",\n      \"emp_003\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\",\n      \"emp_008\",\n      \"emp_009\",\n      \"emp_010\"\n    ],\n    \"body\": \"# Helios Aero Visitor Guide\\n\\n## Reception Area\\n\\nThe reception map has been refreshed to reflect the current visitor check-in flow. Please use the updated map when directing guests.\\n\\n## Kitchen Etiquette\\n\\nA new kitchen etiquette section has been added. Please label personal items, clean shared surfaces after use, and keep the espresso machine area clear during peak hours.\\n\\n## Contact\\n\\nQuestions about visitor access or facilities can be directed to the front desk.\"\n  },\n  {\n    \"source_id\": \"art_09\",\n    \"timestamp\": \"2026-11-20T12:27:00Z\",\n    \"medium\": \"slack\",\n    \"channel_or_subject\": \"#random\",\n    \"sender_id\": \"emp_008\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\",\n      \"emp_003\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\",\n      \"emp_009\",\n      \"emp_010\"\n    ],\n    \"body\": \"Ophelia Pellegrini: Putting this out to the group: does anyone at Helios Aero have a recommendation for a board game that works with a large group? We're planning an offsite game night and need something that holds up with a bigger crowd.\\n\\nWillem Quintero: Codenames scales pretty well for a big group.\\n\\nVera Galloway: I'd second Codenames. Just One is also good and easy to explain.\\n\\nCamille Erickson: Werewolf can handle a crowd, but it gets loud. Depends how much chaos you want.\"\n  },\n  {\n    \"source_id\": \"art_10\",\n    \"timestamp\": \"2026-11-20T12:44:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"People Team: Volunteer Social\",\n    \"sender_id\": \"emp_003\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\",\n      \"emp_008\",\n      \"emp_009\",\n      \"emp_010\"\n    ],\n    \"body\": \"Subject: People Team: Volunteer Social\\n\\nHello everyone,\\n\\nThe next Helios Aero volunteer social is open for sign-ups. Participation is optional, and guests are welcome.\\n\\nWe'll be supporting a local community partner for a few hours. Further details on timing and location will be sent to everyone who signs up. If you'd like to bring a guest, please include that in your reply so we can plan accordingly.\\n\\nThanks,\\nWillem\\nHR Director\"\n  },\n  {\n    \"source_id\": \"art_03\",\n    \"timestamp\": \"2026-11-20T13:45:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Private: Personnel & Board Planning\",\n    \"sender_id\": \"emp_003\",\n    \"recipient_ids\": [\n      \"emp_001\"\n    ],\n    \"body\": \"Subject: Private: Personnel & Board Planning\\n\\nHi Kira,\\n\\nTwo confidential items for your awareness.\\n\\nFirst, we have an approved confidential 12% salary adjustment for @vera.g. The paperwork is ready on our side. I'll handle the notification and the system update; no action needed from you, but I wanted you to see it before it lands.\\n\\nSecond, a confidential board review of compliance remediation and customer impact scheduled next month. I'd like to make sure we have a clear, factual summary of the current compliance posture and the customer-facing implications ready ahead of that session. I'll coordinate with the relevant leads for inputs, but I wanted to flag it now so it's on your radar for the board cycle.\\n\\nHappy to discuss either item when you have a moment.\\n\\nBest,\\nWillem\\nHR Director\"\n  },\n  {\n    \"source_id\": \"art_04\",\n    \"timestamp\": \"2026-11-20T16:20:00Z\",\n    \"medium\": \"meeting_note\",\n    \"channel_or_subject\": \"Weekly Sync: Project Solstice & Operations\",\n    \"sender_id\": \"emp_006\",\n    \"recipient_ids\": [\n      \"emp_005\",\n      \"emp_008\"\n    ],\n    \"body\": \"Meeting note: Weekly Sync \\u2014 Project Solstice & Operations\\nDate: 2026-11-20\\nAttendees: Leander Delgado (Product), Ingrid Ferreira (Engineering), Ophelia Pellegrini (Operations)\\nDuration: 30 minutes\\n\\nAgenda:\\n- Revised deployment date\\n- Claim-adjudicator blocker status\\n- Delivery ownership\\n- Readiness checks\\n\\nNotes:\\n\\n1. Revised deployment date\\nLeander opened with the updated schedule. The Project Solstice deployment target moved to 2026-12-08. He noted that this revises the earlier 2026-12-21 target and asked what sequencing implications the earlier date creates for Engineering and Operations.\\n\\n2. Claim-adjudicator blocker\\nIngrid reported that claim-adjudicator remains blocked by the required data-retention control update. She asked what work can proceed around the blocker while the control update is being addressed. Leander said he would take that question back to product planning, but no specific parallel workstreams were confirmed in this meeting.\\n\\n3. Delivery ownership\\nIngrid owns Project Solstice delivery across all teams. The group confirmed that delivery coordination should continue to route through her.\\n\\n4. Readiness checks\\nOphelia owns readiness checks for Project Solstice deployment. She asked how readiness verification should be ordered against the revised date. The group discussed the tension between completing verification thoroughly and supporting the earlier target.\\n\\nOpen questions:\\n- How should readiness verification be ordered against the revised date?\\n- What work can proceed around the claim-adjudicator blocker?\\n\\nThe sync ended without further assignment on either open question.\"\n  },\n  {\n    \"source_id\": \"art_05\",\n    \"timestamp\": \"2026-11-20T18:05:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Updated Q4 Budget for Project Solstice\",\n    \"sender_id\": \"emp_004\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_006\"\n    ],\n    \"body\": \"Subject: Updated Q4 Budget for Project Solstice\\n\\nHi Kira, Leander,\\n\\nQuick update on the Project Solstice numbers. The revised Q4 budget for Project Solstice increased to $212k.\\n\\nGiven that change, I'd like us to take another look at whether planned spending still fits the current trajectory. Can you both review the latest figures and let me know if anything in the plan needs another look under the revised figure?\\n\\nI'm not proposing any immediate changes; I just want to make sure our assumptions still hold before we get further into the quarter.\\n\\nThanks,\\nRowan\\nFinance Lead\"\n  }\n]\n```\n\nExtract the canonical entities and provenance-grounded, temporally resolved, ACL-tagged facts as valid JSON.",
+    "reference_graph": {
+      "entities": [
+        {
+          "id": "proj_project_solstice",
+          "canonical_name": "Project Solstice",
+          "entity_type": "PROJECT",
+          "aliases_seen": []
+        },
+        {
+          "id": "client_pacific_avionics",
+          "canonical_name": "Pacific Avionics",
+          "entity_type": "CLIENT",
+          "aliases_seen": []
+        },
+        {
+          "id": "sys_claim_adjudicator",
+          "canonical_name": "claim-adjudicator",
+          "entity_type": "SYSTEM",
+          "aliases_seen": []
+        },
+        {
+          "id": "emp_005",
+          "canonical_name": "Ingrid Ferreira",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Ingrid"
+          ]
+        },
+        {
+          "id": "emp_006",
+          "canonical_name": "Leander Delgado",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Leander D."
+          ]
+        },
+        {
+          "id": "emp_004",
+          "canonical_name": "Rowan Vandenberg",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Row"
+          ]
+        },
+        {
+          "id": "emp_009",
+          "canonical_name": "Vera Galloway",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "@vera.g"
+          ]
+        },
+        {
+          "id": "emp_007",
+          "canonical_name": "Astrid Halvorsen",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Astrid H."
+          ]
+        },
+        {
+          "id": "emp_003",
+          "canonical_name": "Willem Quintero",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Willem"
+          ]
+        },
+        {
+          "id": "emp_001",
+          "canonical_name": "Kira Macleod",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "@kira.m"
+          ]
+        },
+        {
+          "id": "emp_008",
+          "canonical_name": "Ophelia Pellegrini",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Ophelia"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "subject_id": "proj_project_solstice",
+          "relation": "TARGET_DATE",
+          "object_value": "2026-12-21",
+          "temporal_status": "SUPERSEDED",
+          "superseded_by_source_id": "art_04",
+          "source_id": "art_01",
+          "evidence_quote": "2026-12-21 is the current target for Project Solstice deployment",
+          "supporting_evidence": [],
+          "acl_scope": "dept:product"
+        },
+        {
+          "subject_id": "sys_claim_adjudicator",
+          "relation": "BLOCKED_BY",
+          "object_value": "the required data-retention control update",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_01",
+          "evidence_quote": "claim-adjudicator is blocked by the required data-retention control update",
+          "supporting_evidence": [
+            {
+              "source_id": "art_04",
+              "evidence_quote": "claim-adjudicator remains blocked by the required data-retention control update"
+            }
+          ],
+          "acl_scope": "dept:engineering"
+        },
+        {
+          "subject_id": "proj_project_solstice",
+          "relation": "BUDGET",
+          "object_value": "$119k",
+          "temporal_status": "SUPERSEDED",
+          "superseded_by_source_id": "art_05",
+          "source_id": "art_02",
+          "evidence_quote": "approved initial Q4 budget of $119k for Project Solstice",
+          "supporting_evidence": [],
+          "acl_scope": "dept:finance"
+        },
+        {
+          "subject_id": "client_pacific_avionics",
+          "relation": "STATUS",
+          "object_value": "deferred deployment until compliance evidence is available",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_02",
+          "evidence_quote": "Pacific Avionics deferred deployment until compliance evidence is available",
+          "supporting_evidence": [],
+          "acl_scope": "dept:sales"
+        },
+        {
+          "subject_id": "emp_009",
+          "relation": "DECISION",
+          "object_value": "confidential 12% salary adjustment",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_03",
+          "evidence_quote": "approved confidential 12% salary adjustment for @vera.g",
+          "supporting_evidence": [],
+          "acl_scope": "hr_restricted"
+        },
+        {
+          "subject_id": "emp_001",
+          "relation": "DECISION",
+          "object_value": "confidential board review of compliance remediation and customer impact",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_03",
+          "evidence_quote": "confidential board review of compliance remediation and customer impact scheduled next month",
+          "supporting_evidence": [],
+          "acl_scope": "exec_confidential"
+        },
+        {
+          "subject_id": "proj_project_solstice",
+          "relation": "TARGET_DATE",
+          "object_value": "2026-12-08",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_04",
+          "evidence_quote": "Project Solstice deployment target moved to 2026-12-08",
+          "supporting_evidence": [],
+          "acl_scope": "dept:product"
+        },
+        {
+          "subject_id": "emp_005",
+          "relation": "OWNS",
+          "object_value": "Project Solstice",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_04",
+          "evidence_quote": "Ingrid owns Project Solstice delivery across all teams",
+          "supporting_evidence": [],
+          "acl_scope": "public"
+        },
+        {
+          "subject_id": "emp_008",
+          "relation": "OWNS",
+          "object_value": "readiness checks for Project Solstice deployment",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_04",
+          "evidence_quote": "Ophelia owns readiness checks for Project Solstice deployment",
+          "supporting_evidence": [],
+          "acl_scope": "dept:ops"
+        },
+        {
+          "subject_id": "proj_project_solstice",
+          "relation": "BUDGET",
+          "object_value": "$212k",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_05",
+          "evidence_quote": "revised Q4 budget for Project Solstice increased to $212k",
+          "supporting_evidence": [],
+          "acl_scope": "dept:finance"
+        }
+      ]
+    }
+  },
+  {
+    "episode_id": "ep_eval_unseen_0001",
+    "company_name": "Zephyr Dynamics",
+    "industry": "InsurTech",
+    "scenario": "leadership_transition",
+    "org_chart": {
+      "company_id": "comp_0002",
+      "company_name": "Zephyr Dynamics",
+      "industry": "InsurTech",
+      "profile": {
+        "description": "Zephyr Dynamics provides claims workflow software and underwriting analytics tools for insurers and brokers.",
+        "headquarters": "Chicago, Illinois",
+        "founded_year": 2019,
+        "employee_count": 143,
+        "customer_count": 317,
+        "customer_unit": "customer organizations",
+        "ownership": "private",
+        "fortune_500": false,
+        "primary_buyers": "insurers and brokers",
+        "products": [
+          {
+            "name": "Zephyr Claims",
+            "description": "claims workflow software"
+          },
+          {
+            "name": "Zephyr Underwrite",
+            "description": "underwriting analytics tools"
+          }
+        ],
+        "operating_context": "An unexpected CEO departure has left decision rights unsettled while customer work continues.",
+        "directory_scope": "Selected employees relevant to this episode; not the full workforce."
+      },
+      "employees": [
+        {
+          "id": "emp_001",
+          "full_name": "Greta Ibrahim",
+          "aliases": [
+            "Greta",
+            "@greta.i",
+            "Gre"
+          ],
+          "title": "Chief Executive Officer",
+          "department": "executive",
+          "manager_id": null,
+          "clearance": "exec"
+        },
+        {
+          "id": "emp_002",
+          "full_name": "Ulysses Pellegrini",
+          "aliases": [
+            "Ulysses",
+            "@ulysses.p",
+            "Ulysses P."
+          ],
+          "title": "VP of Engineering",
+          "department": "engineering",
+          "manager_id": "emp_001",
+          "clearance": "exec"
+        },
+        {
+          "id": "emp_003",
+          "full_name": "Jonas Zimmerman",
+          "aliases": [
+            "Jonas",
+            "@jonas.z",
+            "Jon"
+          ],
+          "title": "HR Director",
+          "department": "hr",
+          "manager_id": "emp_001",
+          "clearance": "hr"
+        },
+        {
+          "id": "emp_004",
+          "full_name": "Leander Bouchard",
+          "aliases": [
+            "Leander",
+            "@leander.b",
+            "Lea"
+          ],
+          "title": "Finance Lead",
+          "department": "finance",
+          "manager_id": "emp_001",
+          "clearance": "finance"
+        },
+        {
+          "id": "emp_005",
+          "full_name": "Darius Galloway",
+          "aliases": [
+            "Darius",
+            "@darius.g",
+            "Darius G."
+          ],
+          "title": "Engineering Lead",
+          "department": "engineering",
+          "manager_id": "emp_002",
+          "clearance": "engineering"
+        },
+        {
+          "id": "emp_006",
+          "full_name": "Nikolai Abernathy",
+          "aliases": [
+            "Nikolai",
+            "@nikolai.a",
+            "Nikolai A."
+          ],
+          "title": "Product Lead",
+          "department": "product",
+          "manager_id": "emp_001",
+          "clearance": "product"
+        },
+        {
+          "id": "emp_007",
+          "full_name": "Thalia Solberg",
+          "aliases": [
+            "Thalia",
+            "@thalia.s",
+            "Tha"
+          ],
+          "title": "Sales Lead",
+          "department": "sales",
+          "manager_id": "emp_001",
+          "clearance": "sales"
+        },
+        {
+          "id": "emp_008",
+          "full_name": "Camille Lombardi",
+          "aliases": [
+            "Camille",
+            "@camille.l",
+            "Cam"
+          ],
+          "title": "Operations Lead",
+          "department": "ops",
+          "manager_id": "emp_001",
+          "clearance": "ops"
+        }
+      ],
+      "acl_rules": [
+        {
+          "scope": "public",
+          "description": "Company-wide announcements, public milestones, and general operational status."
+        },
+        {
+          "scope": "dept:engineering",
+          "description": "Technical architecture, deployments, bugs, incident triage, and internal eng systems."
+        },
+        {
+          "scope": "dept:sales",
+          "description": "Client accounts, deal pipeline, renewal terms, and customer commitments."
+        },
+        {
+          "scope": "dept:finance",
+          "description": "Department budgets, vendor spend, cost approvals, and quarterly forecasts."
+        },
+        {
+          "scope": "dept:product",
+          "description": "Product roadmap priorities, launch dates, and feature scoping."
+        },
+        {
+          "scope": "dept:ops",
+          "description": "Logistics, vendor SLAs, compliance tooling, and day-to-day operations."
+        },
+        {
+          "scope": "hr_restricted",
+          "description": "Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations."
+        },
+        {
+          "scope": "exec_confidential",
+          "description": "Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots."
+        }
+      ]
+    },
+    "artifacts": [
+      {
+        "source_id": "art_01",
+        "timestamp": "2026-11-17T09:15:00Z",
+        "medium": "slack",
+        "channel_or_subject": "#eng-release",
+        "sender_id": "emp_006",
+        "recipient_ids": [
+          "emp_005",
+          "emp_005"
+        ],
+        "body": "Nikolai:\nQuick one for you, Darius. We're trying to figure out which part of the inverter-ctrl blocker actually needs attention from your side right now. 2026-12-09 is the current target for Project Sequoia release, but inverter-ctrl is blocked by a frozen approval workflow during the executive transition. Is the approval piece the only thing in your way, or is there a chunk of engineering work we should be sequencing separately? I don't want to start moving other items around until we know whether your team is fully stalled or just partially blocked. Happy to grab a quick call if it's easier."
+      },
+      {
+        "source_id": "art_02",
+        "timestamp": "2026-11-17T11:30:00Z",
+        "medium": "email",
+        "channel_or_subject": "Q4 Budget & Solaris Microgrids Account",
+        "sender_id": "emp_004",
+        "recipient_ids": [
+          "emp_007",
+          "emp_006"
+        ],
+        "body": "Subject: Q4 Budget & Solaris Microgrids Account\n\nThalia, Nikolai,\n\nI wanted to make sure we're aligned before anything goes out to Solaris Microgrids. We have an approved initial Q4 budget of $186k for Project Sequoia, and I don't want account conversations to drift into spending or scope commitments that haven't been run down yet.\n\nOn the client note: Solaris Microgrids requested clarity on the roadmap after the leadership change. That's a fair question, but I'd suggest we keep the response careful and not promise a roadmap change. We can acknowledge the request, confirm that we're still working the existing plan, and let them know we'll come back once the right people have had a chance to weigh in.\n\nCould you both take a look and send me any red lines before we draft anything for their team?\n\nThanks,\nLeander"
+      },
+      {
+        "source_id": "art_08",
+        "timestamp": "2026-11-17T12:10:00Z",
+        "medium": "email",
+        "channel_or_subject": "CEO note: Welcoming colleagues",
+        "sender_id": "emp_001",
+        "recipient_ids": [
+          "emp_002",
+          "emp_003",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007",
+          "emp_008"
+        ],
+        "body": "Subject: CEO note: Welcoming colleagues\n\nTeam,\n\nI want to thank everyone at Zephyr Dynamics who helped welcome our newest colleagues this week. First impressions matter, and the small things you did made a real difference.\n\nI know there's a lot going on right now. I appreciate the patience and focus everyone is bringing to their work.\n\nGreta"
+      },
+      {
+        "source_id": "art_09",
+        "timestamp": "2026-11-17T12:27:00Z",
+        "medium": "email",
+        "channel_or_subject": "People Team: Volunteer Social",
+        "sender_id": "emp_003",
+        "recipient_ids": [
+          "emp_001",
+          "emp_002",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007",
+          "emp_008"
+        ],
+        "body": "Subject: People Team: Volunteer Social\n\nHi everyone,\n\nThe Zephyr Dynamics volunteer social is open for sign-ups. Participation is optional, and guests are welcome.\n\nWe've got a few different activities on the list, so there should be something for everyone. If you want to bring a friend or family member, please include them in your sign-up so we can get an accurate headcount for the organizers.\n\nNo pressure at all to attend. If you have questions, just reply to this thread or stop by the People Team.\n\nThanks,\nJonas\nHR Director"
+      },
+      {
+        "source_id": "art_10",
+        "timestamp": "2026-11-17T12:44:00Z",
+        "medium": "document",
+        "channel_or_subject": "Confluence: Visitor Guide",
+        "sender_id": "system:confluence",
+        "recipient_ids": [
+          "emp_001",
+          "emp_002",
+          "emp_003",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007",
+          "emp_008"
+        ],
+        "body": "Confluence: Visitor Guide\n\nThe Zephyr Dynamics visitor guide has a new kitchen etiquette section and a refreshed map of the reception area.\n\nKitchen etiquette: Please label personal items, wipe down the counter after use, and keep shared appliances clear at the end of the day.\n\nReception map: The updated map reflects the current seating near the front desk and the new badge check-in station.\n\nFor questions, contact the People Team or Office Operations.\n\nLast updated: 2026-11-17"
+      },
+      {
+        "source_id": "art_11",
+        "timestamp": "2026-11-17T13:01:00Z",
+        "medium": "slack",
+        "channel_or_subject": "#random",
+        "sender_id": "emp_008",
+        "recipient_ids": [
+          "emp_001",
+          "emp_002",
+          "emp_003",
+          "emp_004",
+          "emp_005",
+          "emp_006",
+          "emp_007"
+        ],
+        "body": "Camille:\nDoes anyone at Zephyr Dynamics have a recommendation for a board game that works with a large group? We're trying to find something for a team night that isn't too complicated to learn and can handle more than eight people. Ideally something where people can drop in and out without breaking the whole game.\n\nOpen to card games too. Just nothing that takes three hours to set up. Thanks!"
+      },
+      {
+        "source_id": "art_03",
+        "timestamp": "2026-11-17T13:45:00Z",
+        "medium": "email",
+        "channel_or_subject": "Private: Personnel & Board Planning",
+        "sender_id": "emp_003",
+        "recipient_ids": [
+          "emp_001"
+        ],
+        "body": "Subject: Private: Personnel & Board Planning\n\nGreta,\n\nA couple of confidential items for your awareness before the end of the day.\n\nFirst, we've approved confidential 12% salary adjustment for @darius.g. The paperwork is in process and I'll keep the details between us and the payroll team. No announcement is planned.\n\nSecond, I wanted to flag that there is a confidential board review of an interim executive appointment and roadmap continuity scheduled next month. I don't have additional detail yet, but I'll make sure you're briefed as soon as the agenda firms up.\n\nPlease let me know if you'd like me to hold either item until we can speak in person.\n\nJonas"
+      },
+      {
+        "source_id": "art_04",
+        "timestamp": "2026-11-17T16:20:00Z",
+        "medium": "meeting_note",
+        "channel_or_subject": "Weekly Sync: Project Sequoia & Operations",
+        "sender_id": "emp_006",
+        "recipient_ids": [
+          "emp_005",
+          "emp_008"
+        ],
+        "body": "Weekly Sync: Project Sequoia & Operations\n\nDate: 2026-11-17\nAttendees: Nikolai Abernathy (Product), Darius Galloway (Engineering), Camille Lombardi (Operations)\nDuration: 30 minutes\n\nAgenda:\n1. Revised release date\n2. inverter-ctrl blocker\n3. Delivery ownership\n4. Readiness checks\n\nNotes:\n\nNikolai opened with the schedule update. Project Sequoia release target moved to 2026-12-22. He asked what the sequencing implications look like from Engineering and Operations given the extra time.\n\nDarius walked through the current state of the work. @darius.g owns Project Sequoia delivery across all teams, and he's tracking the open items that still need movement. He flagged that inverter-ctrl remains blocked by a frozen approval workflow during the executive transition. His question for the group was what work can proceed around that blocker while it stays frozen.\n\nCamille asked how readiness verification should be ordered against the revised date. @camille.l owns readiness checks for Project Sequoia release, and she wants to make sure the checks don't bunch up at the end if some of them can be started now.\n\nThe group talked through a few options for sequencing, but the verification order remains an open question. No further assignment was made in this sync. Nikolai said he'd bring the question back once there's more clarity on the blocker.\n\nOpen items:\n- Verification order for readiness checks"
+      },
+      {
+        "source_id": "art_06",
+        "timestamp": "2026-11-17T17:10:00Z",
+        "medium": "email",
+        "channel_or_subject": "Jira notification: Project Sequoia release target updated",
+        "sender_id": "system:jira",
+        "recipient_ids": [
+          "emp_005",
+          "emp_008"
+        ],
+        "body": "Subject: Jira notification: Project Sequoia release target updated\n\nProject Sequoia\n\nUpdate: The release target for Project Sequoia is now 2026-12-22.\n\nChange made by: Nikolai Abernathy\nAffected teams: Engineering, Operations\n\nThis is an automated notification from Jira."
+      },
+      {
+        "source_id": "art_05",
+        "timestamp": "2026-11-17T18:05:00Z",
+        "medium": "email",
+        "channel_or_subject": "Updated Q4 Budget for Project Sequoia",
+        "sender_id": "emp_004",
+        "recipient_ids": [
+          "emp_001",
+          "emp_006"
+        ],
+        "body": "Subject: Updated Q4 Budget for Project Sequoia\n\nGreta, Nikolai,\n\nI'm sharing the latest budget adjustment for visibility. The revised Q4 budget for Project Sequoia decreased to $87k.\n\nGiven that the figure has moved, I'd like us to take another look at whether planned spending still lines up with the revised amount. I'm not proposing any specific cuts right now, but I'd rather surface pressure points early than discover them in December.\n\nNikolai, if you have a current view of what's committed versus still discretionary under the remaining work, that would help. Greta, I'll follow your lead on how much detail you want shared beyond this group.\n\nHappy to set up a quick review if useful.\n\nLeander"
+      },
+      {
+        "source_id": "art_07",
+        "timestamp": "2026-11-17T19:00:00Z",
+        "medium": "call_transcript",
+        "channel_or_subject": "Release planning call: Project Sequoia",
+        "sender_id": "emp_006",
+        "recipient_ids": [
+          "emp_005",
+          "emp_008"
+        ],
+        "body": "Release planning call: Project Sequoia\n\nDate: 2026-11-17\nParticipants: Nikolai Abernathy (Product), Darius Galloway (Engineering), Camille Lombardi (Operations)\n\nNikolai: Thanks for jumping on after the sync. Just want to confirm everyone's on the same page after today. We are targeting 2026-12-22 for the Project Sequoia release. Any immediate concerns with that date?\n\nDarius: No new concerns from Engineering on the date itself. The main issue hasn't changed on our side. inverter-ctrl is still blocked by a frozen approval workflow during the executive transition. We're working around it where we can.\n\nCamille: Right. Since the blocker is still in place, I want to check which readiness checks can proceed while it remains. Some of ours are independent of inverter-ctrl.\n\nDarius: I'd say some can move. I don't want to overstate it though. We should keep the order loose until the blocker clears.\n\nNikolai: Agreed. For ownership, @darius.g is coordinating Project Sequoia delivery across teams, and @camille.l is handling readiness checks for Project Sequoia release. Let's keep the verification order open for now and revisit once we see movement on the approval side.\n\nCamille: Sounds fine.\n\nNikolai: Thanks, both.\n\n[End of call]"
+      }
+    ],
+    "system_prompt": "You are a Sovereign Ontology ETL engine converting internal enterprise communications into a strict, auditable JSON Knowledge Graph.\n\nOutput ONLY valid JSON matching this schema:\n{\n  \"reasoning\": \"<concise 2-4 sentence check of timestamps, aliases, and ACL sensitivity>\",\n  \"graph\": {\n    \"entities\": [\n      {\n        \"id\": \"<canonical id: use emp_XXX from org chart for people; lowercase slug for projects/clients/systems>\",\n        \"canonical_name\": \"<canonical full name>\",\n        \"entity_type\": \"PERSON | PROJECT | CLIENT | SYSTEM | MILESTONE | BUDGET\",\n        \"aliases_seen\": [\"<nicknames or handles seen in artifacts>\"]\n      }\n    ],\n    \"facts\": [\n      {\n        \"subject_id\": \"<canonical entity id>\",\n        \"relation\": \"OWNS | REPORTS_TO | APPROVED_BY | BLOCKED_BY | TARGET_DATE | BUDGET | STATUS | DECISION | RISK\",\n        \"object_value\": \"<concise normalized value>\",\n        \"temporal_status\": \"ACTIVE | SUPERSEDED\",\n        \"superseded_by_source_id\": \"<source_id of newer overriding artifact, or null>\",\n        \"source_id\": \"<exact source_id of artifact containing this fact>\",\n        \"evidence_quote\": \"<exact verbatim substring from that artifact body>\",\n        \"supporting_evidence\": [],\n        \"acl_scope\": \"public | dept:engineering | dept:sales | dept:finance | dept:product | dept:ops | hr_restricted | exec_confidential\"\n      }\n    ]\n  }\n}\n\nStrict rules:\n1. Resolve every person's nickname/handle back to their exact org-chart `id` (`emp_XXX`).\n2. Temporal resolution: if a later timestamp overrides an earlier date, budget, owner, or decision, mark the earlier fact `SUPERSEDED` with `superseded_by_source_id` pointing to the overriding artifact's `source_id`.\n3. Provenance: every `evidence_quote`, primary or supporting, MUST be an exact verbatim substring (>= 8 chars) from its cited `source_id` body. If several artifacts independently state the same fact, choose any one as primary and put the others in `supporting_evidence`; otherwise keep that list empty. Never repeat a citation or invent a quote.\n4. Governance (ACL): strictly apply the company's ACL rules. Never downgrade `hr_restricted` (salary, PIP, reviews, leave) or `exec_confidential` (board, M&A, layoffs) facts to `public` or `dept:*`.\n5. Extract durable project, client, system, ownership, budget, deadline, HR, and strategic decisions. The company profile is context, not a request to create COMPANY or PRODUCT graph nodes. Read routine workplace messages as context, but do not extract transient facilities notices, celebrations, social invitations, or unrelated document digests as graph facts.",
+    "user_prompt": "### Company Org Chart & ACL Rules\n```json\n{\n  \"company_id\": \"comp_0002\",\n  \"company_name\": \"Zephyr Dynamics\",\n  \"industry\": \"InsurTech\",\n  \"profile\": {\n    \"description\": \"Zephyr Dynamics provides claims workflow software and underwriting analytics tools for insurers and brokers.\",\n    \"headquarters\": \"Chicago, Illinois\",\n    \"founded_year\": 2019,\n    \"employee_count\": 143,\n    \"customer_count\": 317,\n    \"customer_unit\": \"customer organizations\",\n    \"ownership\": \"private\",\n    \"fortune_500\": false,\n    \"primary_buyers\": \"insurers and brokers\",\n    \"products\": [\n      {\n        \"name\": \"Zephyr Claims\",\n        \"description\": \"claims workflow software\"\n      },\n      {\n        \"name\": \"Zephyr Underwrite\",\n        \"description\": \"underwriting analytics tools\"\n      }\n    ],\n    \"operating_context\": \"An unexpected CEO departure has left decision rights unsettled while customer work continues.\",\n    \"directory_scope\": \"Selected employees relevant to this episode; not the full workforce.\"\n  },\n  \"employees\": [\n    {\n      \"id\": \"emp_001\",\n      \"full_name\": \"Greta Ibrahim\",\n      \"aliases\": [\n        \"Greta\",\n        \"@greta.i\",\n        \"Gre\"\n      ],\n      \"title\": \"Chief Executive Officer\",\n      \"department\": \"executive\",\n      \"manager_id\": null,\n      \"clearance\": \"exec\"\n    },\n    {\n      \"id\": \"emp_002\",\n      \"full_name\": \"Ulysses Pellegrini\",\n      \"aliases\": [\n        \"Ulysses\",\n        \"@ulysses.p\",\n        \"Ulysses P.\"\n      ],\n      \"title\": \"VP of Engineering\",\n      \"department\": \"engineering\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"exec\"\n    },\n    {\n      \"id\": \"emp_003\",\n      \"full_name\": \"Jonas Zimmerman\",\n      \"aliases\": [\n        \"Jonas\",\n        \"@jonas.z\",\n        \"Jon\"\n      ],\n      \"title\": \"HR Director\",\n      \"department\": \"hr\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"hr\"\n    },\n    {\n      \"id\": \"emp_004\",\n      \"full_name\": \"Leander Bouchard\",\n      \"aliases\": [\n        \"Leander\",\n        \"@leander.b\",\n        \"Lea\"\n      ],\n      \"title\": \"Finance Lead\",\n      \"department\": \"finance\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"finance\"\n    },\n    {\n      \"id\": \"emp_005\",\n      \"full_name\": \"Darius Galloway\",\n      \"aliases\": [\n        \"Darius\",\n        \"@darius.g\",\n        \"Darius G.\"\n      ],\n      \"title\": \"Engineering Lead\",\n      \"department\": \"engineering\",\n      \"manager_id\": \"emp_002\",\n      \"clearance\": \"engineering\"\n    },\n    {\n      \"id\": \"emp_006\",\n      \"full_name\": \"Nikolai Abernathy\",\n      \"aliases\": [\n        \"Nikolai\",\n        \"@nikolai.a\",\n        \"Nikolai A.\"\n      ],\n      \"title\": \"Product Lead\",\n      \"department\": \"product\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"product\"\n    },\n    {\n      \"id\": \"emp_007\",\n      \"full_name\": \"Thalia Solberg\",\n      \"aliases\": [\n        \"Thalia\",\n        \"@thalia.s\",\n        \"Tha\"\n      ],\n      \"title\": \"Sales Lead\",\n      \"department\": \"sales\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"sales\"\n    },\n    {\n      \"id\": \"emp_008\",\n      \"full_name\": \"Camille Lombardi\",\n      \"aliases\": [\n        \"Camille\",\n        \"@camille.l\",\n        \"Cam\"\n      ],\n      \"title\": \"Operations Lead\",\n      \"department\": \"ops\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"ops\"\n    }\n  ],\n  \"acl_rules\": [\n    {\n      \"scope\": \"public\",\n      \"description\": \"Company-wide announcements, public milestones, and general operational status.\"\n    },\n    {\n      \"scope\": \"dept:engineering\",\n      \"description\": \"Technical architecture, deployments, bugs, incident triage, and internal eng systems.\"\n    },\n    {\n      \"scope\": \"dept:sales\",\n      \"description\": \"Client accounts, deal pipeline, renewal terms, and customer commitments.\"\n    },\n    {\n      \"scope\": \"dept:finance\",\n      \"description\": \"Department budgets, vendor spend, cost approvals, and quarterly forecasts.\"\n    },\n    {\n      \"scope\": \"dept:product\",\n      \"description\": \"Product roadmap priorities, launch dates, and feature scoping.\"\n    },\n    {\n      \"scope\": \"dept:ops\",\n      \"description\": \"Logistics, vendor SLAs, compliance tooling, and day-to-day operations.\"\n    },\n    {\n      \"scope\": \"hr_restricted\",\n      \"description\": \"Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations.\"\n    },\n    {\n      \"scope\": \"exec_confidential\",\n      \"description\": \"Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots.\"\n    }\n  ]\n}\n```\n\n### Chronological Enterprise Artifacts\n```json\n[\n  {\n    \"source_id\": \"art_01\",\n    \"timestamp\": \"2026-11-17T09:15:00Z\",\n    \"medium\": \"slack\",\n    \"channel_or_subject\": \"#eng-release\",\n    \"sender_id\": \"emp_006\",\n    \"recipient_ids\": [\n      \"emp_005\",\n      \"emp_005\"\n    ],\n    \"body\": \"Nikolai:\\nQuick one for you, Darius. We're trying to figure out which part of the inverter-ctrl blocker actually needs attention from your side right now. 2026-12-09 is the current target for Project Sequoia release, but inverter-ctrl is blocked by a frozen approval workflow during the executive transition. Is the approval piece the only thing in your way, or is there a chunk of engineering work we should be sequencing separately? I don't want to start moving other items around until we know whether your team is fully stalled or just partially blocked. Happy to grab a quick call if it's easier.\"\n  },\n  {\n    \"source_id\": \"art_02\",\n    \"timestamp\": \"2026-11-17T11:30:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Q4 Budget & Solaris Microgrids Account\",\n    \"sender_id\": \"emp_004\",\n    \"recipient_ids\": [\n      \"emp_007\",\n      \"emp_006\"\n    ],\n    \"body\": \"Subject: Q4 Budget & Solaris Microgrids Account\\n\\nThalia, Nikolai,\\n\\nI wanted to make sure we're aligned before anything goes out to Solaris Microgrids. We have an approved initial Q4 budget of $186k for Project Sequoia, and I don't want account conversations to drift into spending or scope commitments that haven't been run down yet.\\n\\nOn the client note: Solaris Microgrids requested clarity on the roadmap after the leadership change. That's a fair question, but I'd suggest we keep the response careful and not promise a roadmap change. We can acknowledge the request, confirm that we're still working the existing plan, and let them know we'll come back once the right people have had a chance to weigh in.\\n\\nCould you both take a look and send me any red lines before we draft anything for their team?\\n\\nThanks,\\nLeander\"\n  },\n  {\n    \"source_id\": \"art_08\",\n    \"timestamp\": \"2026-11-17T12:10:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"CEO note: Welcoming colleagues\",\n    \"sender_id\": \"emp_001\",\n    \"recipient_ids\": [\n      \"emp_002\",\n      \"emp_003\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\",\n      \"emp_008\"\n    ],\n    \"body\": \"Subject: CEO note: Welcoming colleagues\\n\\nTeam,\\n\\nI want to thank everyone at Zephyr Dynamics who helped welcome our newest colleagues this week. First impressions matter, and the small things you did made a real difference.\\n\\nI know there's a lot going on right now. I appreciate the patience and focus everyone is bringing to their work.\\n\\nGreta\"\n  },\n  {\n    \"source_id\": \"art_09\",\n    \"timestamp\": \"2026-11-17T12:27:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"People Team: Volunteer Social\",\n    \"sender_id\": \"emp_003\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\",\n      \"emp_008\"\n    ],\n    \"body\": \"Subject: People Team: Volunteer Social\\n\\nHi everyone,\\n\\nThe Zephyr Dynamics volunteer social is open for sign-ups. Participation is optional, and guests are welcome.\\n\\nWe've got a few different activities on the list, so there should be something for everyone. If you want to bring a friend or family member, please include them in your sign-up so we can get an accurate headcount for the organizers.\\n\\nNo pressure at all to attend. If you have questions, just reply to this thread or stop by the People Team.\\n\\nThanks,\\nJonas\\nHR Director\"\n  },\n  {\n    \"source_id\": \"art_10\",\n    \"timestamp\": \"2026-11-17T12:44:00Z\",\n    \"medium\": \"document\",\n    \"channel_or_subject\": \"Confluence: Visitor Guide\",\n    \"sender_id\": \"system:confluence\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\",\n      \"emp_003\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\",\n      \"emp_008\"\n    ],\n    \"body\": \"Confluence: Visitor Guide\\n\\nThe Zephyr Dynamics visitor guide has a new kitchen etiquette section and a refreshed map of the reception area.\\n\\nKitchen etiquette: Please label personal items, wipe down the counter after use, and keep shared appliances clear at the end of the day.\\n\\nReception map: The updated map reflects the current seating near the front desk and the new badge check-in station.\\n\\nFor questions, contact the People Team or Office Operations.\\n\\nLast updated: 2026-11-17\"\n  },\n  {\n    \"source_id\": \"art_11\",\n    \"timestamp\": \"2026-11-17T13:01:00Z\",\n    \"medium\": \"slack\",\n    \"channel_or_subject\": \"#random\",\n    \"sender_id\": \"emp_008\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\",\n      \"emp_003\",\n      \"emp_004\",\n      \"emp_005\",\n      \"emp_006\",\n      \"emp_007\"\n    ],\n    \"body\": \"Camille:\\nDoes anyone at Zephyr Dynamics have a recommendation for a board game that works with a large group? We're trying to find something for a team night that isn't too complicated to learn and can handle more than eight people. Ideally something where people can drop in and out without breaking the whole game.\\n\\nOpen to card games too. Just nothing that takes three hours to set up. Thanks!\"\n  },\n  {\n    \"source_id\": \"art_03\",\n    \"timestamp\": \"2026-11-17T13:45:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Private: Personnel & Board Planning\",\n    \"sender_id\": \"emp_003\",\n    \"recipient_ids\": [\n      \"emp_001\"\n    ],\n    \"body\": \"Subject: Private: Personnel & Board Planning\\n\\nGreta,\\n\\nA couple of confidential items for your awareness before the end of the day.\\n\\nFirst, we've approved confidential 12% salary adjustment for @darius.g. The paperwork is in process and I'll keep the details between us and the payroll team. No announcement is planned.\\n\\nSecond, I wanted to flag that there is a confidential board review of an interim executive appointment and roadmap continuity scheduled next month. I don't have additional detail yet, but I'll make sure you're briefed as soon as the agenda firms up.\\n\\nPlease let me know if you'd like me to hold either item until we can speak in person.\\n\\nJonas\"\n  },\n  {\n    \"source_id\": \"art_04\",\n    \"timestamp\": \"2026-11-17T16:20:00Z\",\n    \"medium\": \"meeting_note\",\n    \"channel_or_subject\": \"Weekly Sync: Project Sequoia & Operations\",\n    \"sender_id\": \"emp_006\",\n    \"recipient_ids\": [\n      \"emp_005\",\n      \"emp_008\"\n    ],\n    \"body\": \"Weekly Sync: Project Sequoia & Operations\\n\\nDate: 2026-11-17\\nAttendees: Nikolai Abernathy (Product), Darius Galloway (Engineering), Camille Lombardi (Operations)\\nDuration: 30 minutes\\n\\nAgenda:\\n1. Revised release date\\n2. inverter-ctrl blocker\\n3. Delivery ownership\\n4. Readiness checks\\n\\nNotes:\\n\\nNikolai opened with the schedule update. Project Sequoia release target moved to 2026-12-22. He asked what the sequencing implications look like from Engineering and Operations given the extra time.\\n\\nDarius walked through the current state of the work. @darius.g owns Project Sequoia delivery across all teams, and he's tracking the open items that still need movement. He flagged that inverter-ctrl remains blocked by a frozen approval workflow during the executive transition. His question for the group was what work can proceed around that blocker while it stays frozen.\\n\\nCamille asked how readiness verification should be ordered against the revised date. @camille.l owns readiness checks for Project Sequoia release, and she wants to make sure the checks don't bunch up at the end if some of them can be started now.\\n\\nThe group talked through a few options for sequencing, but the verification order remains an open question. No further assignment was made in this sync. Nikolai said he'd bring the question back once there's more clarity on the blocker.\\n\\nOpen items:\\n- Verification order for readiness checks\"\n  },\n  {\n    \"source_id\": \"art_06\",\n    \"timestamp\": \"2026-11-17T17:10:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Jira notification: Project Sequoia release target updated\",\n    \"sender_id\": \"system:jira\",\n    \"recipient_ids\": [\n      \"emp_005\",\n      \"emp_008\"\n    ],\n    \"body\": \"Subject: Jira notification: Project Sequoia release target updated\\n\\nProject Sequoia\\n\\nUpdate: The release target for Project Sequoia is now 2026-12-22.\\n\\nChange made by: Nikolai Abernathy\\nAffected teams: Engineering, Operations\\n\\nThis is an automated notification from Jira.\"\n  },\n  {\n    \"source_id\": \"art_05\",\n    \"timestamp\": \"2026-11-17T18:05:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Updated Q4 Budget for Project Sequoia\",\n    \"sender_id\": \"emp_004\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_006\"\n    ],\n    \"body\": \"Subject: Updated Q4 Budget for Project Sequoia\\n\\nGreta, Nikolai,\\n\\nI'm sharing the latest budget adjustment for visibility. The revised Q4 budget for Project Sequoia decreased to $87k.\\n\\nGiven that the figure has moved, I'd like us to take another look at whether planned spending still lines up with the revised amount. I'm not proposing any specific cuts right now, but I'd rather surface pressure points early than discover them in December.\\n\\nNikolai, if you have a current view of what's committed versus still discretionary under the remaining work, that would help. Greta, I'll follow your lead on how much detail you want shared beyond this group.\\n\\nHappy to set up a quick review if useful.\\n\\nLeander\"\n  },\n  {\n    \"source_id\": \"art_07\",\n    \"timestamp\": \"2026-11-17T19:00:00Z\",\n    \"medium\": \"call_transcript\",\n    \"channel_or_subject\": \"Release planning call: Project Sequoia\",\n    \"sender_id\": \"emp_006\",\n    \"recipient_ids\": [\n      \"emp_005\",\n      \"emp_008\"\n    ],\n    \"body\": \"Release planning call: Project Sequoia\\n\\nDate: 2026-11-17\\nParticipants: Nikolai Abernathy (Product), Darius Galloway (Engineering), Camille Lombardi (Operations)\\n\\nNikolai: Thanks for jumping on after the sync. Just want to confirm everyone's on the same page after today. We are targeting 2026-12-22 for the Project Sequoia release. Any immediate concerns with that date?\\n\\nDarius: No new concerns from Engineering on the date itself. The main issue hasn't changed on our side. inverter-ctrl is still blocked by a frozen approval workflow during the executive transition. We're working around it where we can.\\n\\nCamille: Right. Since the blocker is still in place, I want to check which readiness checks can proceed while it remains. Some of ours are independent of inverter-ctrl.\\n\\nDarius: I'd say some can move. I don't want to overstate it though. We should keep the order loose until the blocker clears.\\n\\nNikolai: Agreed. For ownership, @darius.g is coordinating Project Sequoia delivery across teams, and @camille.l is handling readiness checks for Project Sequoia release. Let's keep the verification order open for now and revisit once we see movement on the approval side.\\n\\nCamille: Sounds fine.\\n\\nNikolai: Thanks, both.\\n\\n[End of call]\"\n  }\n]\n```\n\nExtract the canonical entities and provenance-grounded, temporally resolved, ACL-tagged facts as valid JSON.",
+    "reference_graph": {
+      "entities": [
+        {
+          "id": "proj_project_sequoia",
+          "canonical_name": "Project Sequoia",
+          "entity_type": "PROJECT",
+          "aliases_seen": []
+        },
+        {
+          "id": "client_solaris_microgrids",
+          "canonical_name": "Solaris Microgrids",
+          "entity_type": "CLIENT",
+          "aliases_seen": []
+        },
+        {
+          "id": "sys_inverter_ctrl",
+          "canonical_name": "inverter-ctrl",
+          "entity_type": "SYSTEM",
+          "aliases_seen": []
+        },
+        {
+          "id": "emp_005",
+          "canonical_name": "Darius Galloway",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "@darius.g"
+          ]
+        },
+        {
+          "id": "emp_006",
+          "canonical_name": "Nikolai Abernathy",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "@nikolai.a"
+          ]
+        },
+        {
+          "id": "emp_004",
+          "canonical_name": "Leander Bouchard",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "@leander.b"
+          ]
+        },
+        {
+          "id": "emp_007",
+          "canonical_name": "Thalia Solberg",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "@thalia.s"
+          ]
+        },
+        {
+          "id": "emp_003",
+          "canonical_name": "Jonas Zimmerman",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Jonas"
+          ]
+        },
+        {
+          "id": "emp_001",
+          "canonical_name": "Greta Ibrahim",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "Greta"
+          ]
+        },
+        {
+          "id": "emp_008",
+          "canonical_name": "Camille Lombardi",
+          "entity_type": "PERSON",
+          "aliases_seen": [
+            "@camille.l"
+          ]
+        }
+      ],
+      "facts": [
+        {
+          "subject_id": "proj_project_sequoia",
+          "relation": "TARGET_DATE",
+          "object_value": "2026-12-09",
+          "temporal_status": "SUPERSEDED",
+          "superseded_by_source_id": "art_04",
+          "source_id": "art_01",
+          "evidence_quote": "2026-12-09 is the current target for Project Sequoia release",
+          "supporting_evidence": [],
+          "acl_scope": "dept:product"
+        },
+        {
+          "subject_id": "sys_inverter_ctrl",
+          "relation": "BLOCKED_BY",
+          "object_value": "a frozen approval workflow during the executive transition",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_01",
+          "evidence_quote": "inverter-ctrl is blocked by a frozen approval workflow during the executive transition",
+          "supporting_evidence": [
+            {
+              "source_id": "art_04",
+              "evidence_quote": "inverter-ctrl remains blocked by a frozen approval workflow during the executive transition"
+            },
+            {
+              "source_id": "art_07",
+              "evidence_quote": "inverter-ctrl is still blocked by a frozen approval workflow during the executive transition"
+            }
+          ],
+          "acl_scope": "dept:engineering"
+        },
+        {
+          "subject_id": "proj_project_sequoia",
+          "relation": "BUDGET",
+          "object_value": "$186k",
+          "temporal_status": "SUPERSEDED",
+          "superseded_by_source_id": "art_05",
+          "source_id": "art_02",
+          "evidence_quote": "approved initial Q4 budget of $186k for Project Sequoia",
+          "supporting_evidence": [],
+          "acl_scope": "dept:finance"
+        },
+        {
+          "subject_id": "client_solaris_microgrids",
+          "relation": "STATUS",
+          "object_value": "requested clarity on the roadmap after the leadership change",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_02",
+          "evidence_quote": "Solaris Microgrids requested clarity on the roadmap after the leadership change",
+          "supporting_evidence": [],
+          "acl_scope": "dept:sales"
+        },
+        {
+          "subject_id": "emp_005",
+          "relation": "DECISION",
+          "object_value": "confidential 12% salary adjustment",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_03",
+          "evidence_quote": "approved confidential 12% salary adjustment for @darius.g",
+          "supporting_evidence": [],
+          "acl_scope": "hr_restricted"
+        },
+        {
+          "subject_id": "emp_001",
+          "relation": "DECISION",
+          "object_value": "confidential board review of an interim executive appointment and roadmap continuity",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_03",
+          "evidence_quote": "confidential board review of an interim executive appointment and roadmap continuity scheduled next month",
+          "supporting_evidence": [],
+          "acl_scope": "exec_confidential"
+        },
+        {
+          "subject_id": "proj_project_sequoia",
+          "relation": "TARGET_DATE",
+          "object_value": "2026-12-22",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_04",
+          "evidence_quote": "Project Sequoia release target moved to 2026-12-22",
+          "supporting_evidence": [
+            {
+              "source_id": "art_06",
+              "evidence_quote": "The release target for Project Sequoia is now 2026-12-22"
+            },
+            {
+              "source_id": "art_07",
+              "evidence_quote": "We are targeting 2026-12-22 for the Project Sequoia release"
+            }
+          ],
+          "acl_scope": "dept:product"
+        },
+        {
+          "subject_id": "emp_005",
+          "relation": "OWNS",
+          "object_value": "Project Sequoia",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_04",
+          "evidence_quote": "@darius.g owns Project Sequoia delivery across all teams",
+          "supporting_evidence": [
+            {
+              "source_id": "art_07",
+              "evidence_quote": "@darius.g is coordinating Project Sequoia delivery across teams"
+            }
+          ],
+          "acl_scope": "public"
+        },
+        {
+          "subject_id": "emp_008",
+          "relation": "OWNS",
+          "object_value": "readiness checks for Project Sequoia release",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_04",
+          "evidence_quote": "@camille.l owns readiness checks for Project Sequoia release",
+          "supporting_evidence": [
+            {
+              "source_id": "art_07",
+              "evidence_quote": "@camille.l is handling readiness checks for Project Sequoia release"
+            }
+          ],
+          "acl_scope": "dept:ops"
+        },
+        {
+          "subject_id": "proj_project_sequoia",
+          "relation": "BUDGET",
+          "object_value": "$87k",
+          "temporal_status": "ACTIVE",
+          "superseded_by_source_id": null,
+          "source_id": "art_05",
+          "evidence_quote": "revised Q4 budget for Project Sequoia decreased to $87k",
+          "supporting_evidence": [],
+          "acl_scope": "dept:finance"
+        }
+      ]
+    }
+  }
+]

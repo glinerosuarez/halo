@@ -905,3 +905,85 @@ def test_eval_general_parsers_graders_and_aggregation(monkeypatch) -> None:
     assert summary["mmlu_pro"]["per_category"]["astronomy"]["accuracy"] == 0.0
     assert summary["mmlu_pro"]["per_category"]["math"]["accuracy"] == 1.0
     assert len(gsm_recs) == 1 and len(mmlu_recs) == 2
+
+
+def test_baseten_truss_config_valid_and_secret_safe() -> None:
+    """baseten/config.yaml must parse with TrussConfig and keep HF secrets out of git."""
+    from pathlib import Path
+
+    import yaml
+    from truss.base.truss_config import Accelerator, TrussConfig
+
+    config_path = Path("baseten/config.yaml")
+    raw = yaml.safe_load(config_path.read_text())
+    assert raw["resources"]["accelerator"] == "L40S"
+    assert raw["secrets"] == {"hf_access_token": None}
+
+    cfg = TrussConfig.from_yaml(config_path)
+    assert cfg.model_name == "ministral3-8b-sovereign-ontology-sft-v1"
+    assert cfg.base_image.image == "vllm/vllm-openai:v0.32.0"
+    assert "Glisu/ministral3-8b-sovereign-ontology-sft-v1" in cfg.docker_server.start_command
+    assert cfg.docker_server.predict_endpoint == "/v1/chat/completions"
+    assert cfg.resources.accelerator.accelerator == Accelerator.L40S
+    assert cfg.secrets["hf_access_token"] is None
+
+
+def test_export_demo_samples_selects_diverse_episodes() -> None:
+    """select_demo_samples must pick diverse unseen industries and scenarios with rich coverage."""
+    from ontology_etl.export_demo_samples import select_demo_samples
+    from ontology_etl.schema import EvidenceRef
+
+    items = []
+    specs = [
+        ("ep_a", "Biotech", "leadership_transition"),
+        ("ep_b", "Biotech", "leadership_transition"),
+        ("ep_c", "Aerospace", "regulatory_hold"),
+        ("ep_d", "InsurTech", "leadership_transition"),
+    ]
+    for idx, (ep_id, industry, scenario) in enumerate(specs):
+        bp = generate_blueprint("eval_unseen", seed=600000 + idx, episode_num=idx)
+        ep = render_deterministic_fixture(bp).model_copy(
+            update={
+                "episode_id": ep_id,
+                "org_chart": bp.org_chart.model_copy(update={"industry": industry}),
+            }
+        )
+        # Ensure fixture facts cover temporal override, sensitive ACL, and supporting evidence.
+        facts = [f.model_copy() for f in ep.ground_truth.facts]
+        facts[0] = facts[0].model_copy(
+            update={
+                "temporal_status": "SUPERSEDED",
+                "superseded_by_source_id": facts[-1].source_id,
+                "acl_scope": "exec_confidential",
+                "supporting_evidence": [
+                    EvidenceRef(
+                        source_id=ep.artifacts[-1].source_id,
+                        evidence_quote=ep.artifacts[-1].body[:24],
+                    )
+                ]
+                if facts[0].source_id != ep.artifacts[-1].source_id
+                else [],
+            }
+        )
+        if not facts[0].supporting_evidence and len(ep.artifacts) >= 2:
+            alt = next(a for a in ep.artifacts if a.source_id != facts[0].source_id)
+            facts[0] = facts[0].model_copy(
+                update={
+                    "supporting_evidence": [
+                        EvidenceRef(source_id=alt.source_id, evidence_quote=alt.body[:24])
+                    ]
+                }
+            )
+        ep = ep.model_copy(
+            update={"ground_truth": ep.ground_truth.model_copy(update={"facts": facts})}
+        )
+        items.append((ep, scenario))
+
+    selected = select_demo_samples(items, count=3)
+    assert len(selected) == 3
+    assert [s["episode_id"] for s in selected] == ["ep_a", "ep_c", "ep_d"]
+    assert {s["scenario"] for s in selected} == {"leadership_transition", "regulatory_hold"}
+    assert len({s["industry"] for s in selected}) == 3
+    for sample in selected:
+        assert "system_prompt" in sample and "user_prompt" in sample
+        assert sample["reference_graph"]["facts"]

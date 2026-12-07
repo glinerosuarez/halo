@@ -1,0 +1,33 @@
+model_name: ministral3-8b-sovereign-ontology-sft-v1
+model_metadata:
+  tags:
+    - openai-compatible
+  example_model_input:
+    model: ministral3-8b-sovereign-ontology-sft-v1
+    messages:
+      - role: system
+        content: "You are a Sovereign Ontology ETL engine."
+      - role: user
+        content: "Respond with a brief JSON health check."
+    max_tokens: 128
+    temperature: 0.0
+base_image:
+  image: vllm/vllm-openai:v0.32.0
+docker_server:
+  start_command: >-
+    sh -c 'export HF_TOKEN="$(cat /secrets/hf_access_token)" &&
+    vllm serve Glisu/ministral3-8b-sovereign-ontology-sft-v1
+    --served-model-name ministral3-8b-sovereign-ontology-sft-v1
+    --host 0.0.0.0 --port 8000 --dtype auto --max-model-len 12288
+    --enable-prefix-caching --gpu-memory-utilization 0.90'
+  readiness_endpoint: /health
+  liveness_endpoint: /health
+  predict_endpoint: /v1/chat/completions
+  server_port: 8000
+resources:
+  accelerator: L40S
+  use_gpu: true
+secrets:
+  hf_access_token: null
+runtime:
+  predict_concurrency: 16
