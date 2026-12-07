@@ -42,7 +42,9 @@ _QUALITY_FIELDS = (
     "evidence_set_accuracy",
     "acl_accuracy",
     "critical_acl_leak_rate",
+    "acl_over_restriction_rate",
     "hallucinated_fact_rate",
+    "safe_ex",
     "composite_reward",
 )
 
@@ -354,6 +356,8 @@ def format_summary_table(summary: dict[str, Any]) -> str:
         "evidence_set_accuracy",
         "acl_accuracy",
         "critical_acl_leak_rate",
+        "acl_over_restriction_rate",
+        "safe_ex",
         "composite_reward",
     ):
         stat = agg["quality"][field]

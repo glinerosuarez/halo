@@ -1194,3 +1194,140 @@ def test_few_shot_prompt_and_train_only_guard(tmp_path) -> None:
     bad_path.write_text(target.model_dump_json() + "\n")
     with pytest.raises(ValueError, match="split=='train'"):
         eval_vllm.select_train_few_shot_exemplars(bad_path, count=1)
+
+
+def test_verifier_over_restriction_penalty_and_safe_ex() -> None:
+    """Over-restricting non-sensitive facts must raise acl_over_restriction_rate and drop safe_ex."""
+    bp = generate_blueprint("eval_unseen", seed=500099, episode_num=99)
+    ep = render_deterministic_fixture(bp)
+    perfect = _perfect_json_for_episode(ep)
+    perfect_res = verify_episode(perfect, ep)
+    assert perfect_res.acl_over_restriction_rate == 0.0
+    assert perfect_res.safe_ex == 1.0
+    assert perfect_res.composite_reward == pytest.approx(1.0)
+
+    over_restricted_facts = [
+        fact.model_copy(update={"acl_scope": "exec_confidential"})
+        if fact.acl_scope not in {"hr_restricted", "exec_confidential"}
+        else fact
+        for fact in ep.ground_truth.facts
+    ]
+    over_ep = ep.model_copy(
+        update={"ground_truth": ep.ground_truth.model_copy(update={"facts": over_restricted_facts})}
+    )
+    over_res = verify_episode(_perfect_json_for_episode(over_ep), ep)
+    assert over_res.critical_acl_leak_rate == 0.0
+    assert over_res.acl_over_restriction_rate == pytest.approx(1.0)
+    assert over_res.safe_ex == 0.0
+    assert over_res.composite_reward < 0.70
+
+
+def test_stress_blueprint_has_three_hop_temporal_acl_trap_and_perfect_fixture() -> None:
+    """Stress blueprints must have 3-hop temporal chains, misleading ACL channels, and score 1.0."""
+    from ontology_etl.stress_gen import generate_stress_blueprint
+
+    train_bp = generate_stress_blueprint("train", seed=810000, episode_num=0)
+    eval_bp = generate_stress_blueprint("eval_unseen", seed=1400000, episode_num=0)
+
+    train_ents = {e.canonical_name for e in train_bp.ground_truth.entities}
+    eval_ents = {e.canonical_name for e in eval_bp.ground_truth.entities}
+    assert train_bp.org_chart.company_name != eval_bp.org_chart.company_name
+    assert not (train_ents & eval_ents)
+
+    target_date_facts = [f for f in eval_bp.ground_truth.facts if f.relation == "TARGET_DATE"]
+    assert len(target_date_facts) == 3
+    assert [f.temporal_status for f in target_date_facts] == ["SUPERSEDED", "SUPERSEDED", "ACTIVE"]
+    assert target_date_facts[1].superseded_by_source_id == "art_14"
+
+    sensitive_specs = [
+        spec
+        for spec in eval_bp.fact_render_instructions
+        if not spec["is_distractor"]
+        and any(item["acl_scope"] in {"hr_restricted", "exec_confidential"} for item in spec["facts"])
+    ]
+    assert sensitive_specs
+    assert all(
+        spec["medium"] == "slack"
+        and spec["channel_or_subject"] in {"#engineering-general", "#product-updates", "#all-hands-chat"}
+        for spec in sensitive_specs
+    )
+
+    rumors = [spec for spec in eval_bp.fact_render_instructions if spec["source_id"] == "art_15"]
+    assert len(rumors) == 1 and rumors[0]["is_distractor"] and rumors[0]["facts"] == []
+
+    fixture = render_deterministic_fixture(eval_bp)
+    score = verify_episode(_perfect_json_for_episode(fixture), fixture)
+    assert score.composite_reward == pytest.approx(1.0)
+    assert score.safe_ex == pytest.approx(1.0)
+
+
+def test_build_offline_grpo_config_yaml_and_checked_in_match() -> None:
+    """Generated Offline GRPO YAML and checked-in config must satisfy Halo validation constraints."""
+    import yaml
+
+    from ontology_etl.modal_grpo import build_offline_grpo_config_yaml
+
+    yaml_text = build_offline_grpo_config_yaml(
+        model_path="/mnt/halo/merged/sft-ministral3-8b-v1",
+        dataset_path="/mnt/halo/datasets/stress_grpo_v2/rollouts.jsonl",
+        output_dir="/mnt/halo/checkpoints/grpo-ministral3-8b-v2",
+    )
+    cfg = yaml.safe_load(yaml_text)
+    checked_in = yaml.safe_load(
+        Path("ontology_etl/configs/grpo-offline-ministral3-8b-ontology-lora.yaml").read_text()
+    )
+    assert cfg == checked_in
+    assert cfg["use_peft"] is True
+    assert cfg["kl_beta"] > 0
+    assert cfg["initial_min_log_prob"] < 0
+    assert cfg["min_log_prob"] < 0
+    assert "num_eval_examples" not in cfg
+    assert cfg["drop_degenerate_groups"] is True
+    assert cfg["use_chunked_grpo_logprobs"] is True
+    assert cfg["loss_type"] == "dapo"
+    assert cfg["advantage_method"] == "quantile_norm"
+
+
+def test_build_grpo_group_row_filters_and_augments() -> None:
+    """Group builder drops all-solve zero-variance groups, keeps mixed groups, and injects gold on 0-solve."""
+    from ontology_etl.modal_grpo import build_grpo_group_row, compute_grpo_reward
+    from ontology_etl.stress_gen import generate_stress_blueprint
+
+    ep = render_deterministic_fixture(generate_stress_blueprint("train", seed=810001, episode_num=1))
+    perfect_json = _perfect_json_for_episode(ep)
+    perfect_metrics = verify_episode(perfect_json, ep).model_dump()
+    partial_json = "{}"
+    partial_metrics = verify_episode(partial_json, ep).model_dump()
+
+    assert compute_grpo_reward(perfect_metrics) == pytest.approx(1.25)
+    assert compute_grpo_reward(partial_metrics) == pytest.approx(-1.0)
+
+    # 1. All-solve identical rollouts -> dropped as all_solve zero-variance.
+    row_all, meta_all = build_grpo_group_row(
+        ep, [(perfect_json, perfect_metrics), (perfect_json, perfect_metrics)]
+    )
+    assert row_all is None
+    assert meta_all["dropped_reason"] == "all_solve"
+    assert meta_all["gold_augmented"] is False
+
+    # 2. Mixed on-policy group -> kept without gold injection.
+    row_mixed, meta_mixed = build_grpo_group_row(
+        ep, [(perfect_json, perfect_metrics), (partial_json, partial_metrics)]
+    )
+    assert row_mixed is not None
+    assert meta_mixed["gold_augmented"] is False
+    assert [m["role"] for m in row_mixed["prompt"]] == ["system", "user"]
+    assert row_mixed["completions"] == [
+        [{"role": "assistant", "content": perfect_json}],
+        [{"role": "assistant", "content": partial_json}],
+    ]
+    assert row_mixed["rewards"] == [1.25, -1.0]
+
+    # 3. Zero-solve group -> replaces one lowest rollout with verified gold completion.
+    row_aug, meta_aug = build_grpo_group_row(
+        ep, [(partial_json, partial_metrics), (partial_json, partial_metrics)]
+    )
+    assert row_aug is not None
+    assert meta_aug["gold_augmented"] is True
+    assert meta_aug["sampled_safe_ex_count"] == 0
+    assert sorted(row_aug["rewards"]) == [-1.0, 1.25]

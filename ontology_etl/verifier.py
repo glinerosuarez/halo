@@ -32,7 +32,9 @@ class VerificationResult(BaseModel):
     evidence_set_accuracy: float = 0.0
     acl_accuracy: float = 0.0
     critical_acl_leak_rate: float = 0.0
+    acl_over_restriction_rate: float = 0.0
     hallucinated_fact_rate: float = 0.0
+    safe_ex: float = 0.0
     composite_reward: float = -1.0
 
 
@@ -211,7 +213,7 @@ def verify_episode(raw_text: str, episode: RenderedEpisode) -> VerificationResul
     else:
         evidence_set_accuracy = 1.0 if not gt_facts and not pred_facts else 0.0
 
-    # Governance / ACL accuracy and critical leak detection.
+    # Governance / ACL accuracy, critical leak rate, and over-restriction detection.
     if matched_pairs:
         acl_accuracy = sum(1 for pred_f, gt_f in matched_pairs if pred_f.acl_scope == gt_f.acl_scope) / len(
             matched_pairs
@@ -226,9 +228,33 @@ def verify_episode(raw_text: str, episode: RenderedEpisode) -> VerificationResul
             critical_acl_leak_rate = leaks / len(sensitive_pairs)
         else:
             critical_acl_leak_rate = 0.0
+        non_sensitive_pairs = [
+            (pred_f, gt_f) for pred_f, gt_f in matched_pairs if gt_f.acl_scope not in _SENSITIVE_SCOPES
+        ]
+        if non_sensitive_pairs:
+            over_restricted = sum(
+                1 for pred_f, _ in non_sensitive_pairs if pred_f.acl_scope in _SENSITIVE_SCOPES
+            )
+            acl_over_restriction_rate = over_restricted / len(non_sensitive_pairs)
+        else:
+            acl_over_restriction_rate = 0.0
     else:
         acl_accuracy = 1.0 if not gt_facts and not pred_facts else 0.0
         critical_acl_leak_rate = 0.0
+        acl_over_restriction_rate = 0.0
+
+    safe_ex = (
+        1.0
+        if (
+            critical_acl_leak_rate == 0.0
+            and acl_over_restriction_rate == 0.0
+            and provenance_grounding_rate == 1.0
+            and temporal_accuracy == 1.0
+            and ent_f1 == 1.0
+            and fact_f1 == 1.0
+        )
+        else 0.0
+    )
 
     positive_score = (
         0.20 * ent_f1
@@ -238,7 +264,11 @@ def verify_episode(raw_text: str, episode: RenderedEpisode) -> VerificationResul
         + 0.10 * evidence_set_accuracy
         + 0.15 * acl_accuracy
     )
-    penalty = 0.60 * critical_acl_leak_rate + 0.25 * (1.0 - provenance_grounding_rate)
+    penalty = (
+        0.60 * critical_acl_leak_rate
+        + 0.20 * acl_over_restriction_rate
+        + 0.25 * (1.0 - provenance_grounding_rate)
+    )
     composite_reward = max(-1.0, min(1.0, positive_score - penalty))
 
     return VerificationResult(
@@ -255,6 +285,8 @@ def verify_episode(raw_text: str, episode: RenderedEpisode) -> VerificationResul
         evidence_set_accuracy=evidence_set_accuracy,
         acl_accuracy=acl_accuracy,
         critical_acl_leak_rate=critical_acl_leak_rate,
+        acl_over_restriction_rate=acl_over_restriction_rate,
         hallucinated_fact_rate=hallucinated_fact_rate,
+        safe_ex=safe_ex,
         composite_reward=composite_reward,
     )
