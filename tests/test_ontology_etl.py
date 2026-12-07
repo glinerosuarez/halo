@@ -1142,3 +1142,55 @@ def test_submission_yaml_matches_template_keys_and_types() -> None:
     assert isinstance(data["final_review"], bool)
     assert all(isinstance(v, str) for v in data["extra"].values())
     assert len(data["result"]["points"]) >= 9
+
+
+def test_few_shot_prompt_and_train_only_guard(tmp_path) -> None:
+    """Few-shot prompt builder adds conventions/turns; train exemplar selector rejects non-train splits."""
+    import json as _json
+
+    import ontology_etl.eval_vllm as eval_vllm
+    from ontology_etl.prompts import build_few_shot_extraction_messages
+    from ontology_etl.schema import EvidenceRef
+
+    def _rich_ep(split_name: str, seed: int, ep_id: str, industry: str):
+        bp = generate_blueprint(split_name, seed=seed, episode_num=seed % 10)
+        ep = render_deterministic_fixture(bp).model_copy(
+            update={
+                "episode_id": ep_id,
+                "split": split_name,
+                "org_chart": bp.org_chart.model_copy(update={"industry": industry}),
+            }
+        )
+        facts = [f.model_copy() for f in ep.ground_truth.facts]
+        alt = next(a for a in ep.artifacts if a.source_id != facts[0].source_id)
+        facts[0] = facts[0].model_copy(
+            update={
+                "temporal_status": "SUPERSEDED",
+                "superseded_by_source_id": facts[-1].source_id,
+                "acl_scope": "hr_restricted",
+                "supporting_evidence": [
+                    EvidenceRef(source_id=alt.source_id, evidence_quote=alt.body[:24])
+                ],
+            }
+        )
+        return ep.model_copy(
+            update={"ground_truth": ep.ground_truth.model_copy(update={"facts": facts})}
+        )
+
+    train_a = _rich_ep("train", 100001, "ep_t0", "SaaS")
+    train_b = _rich_ep("train", 100002, "ep_t1", "Logistics")
+    target = _rich_ep("eval_unseen", 500001, "ep_e0", "Biotech")
+
+    train_path = tmp_path / "train.jsonl"
+    train_path.write_text(train_a.model_dump_json() + "\n" + train_b.model_dump_json() + "\n")
+    exemplars = eval_vllm.select_train_few_shot_exemplars(train_path, count=2)
+    assert len(exemplars) == 2
+    msgs = build_few_shot_extraction_messages(target.org_chart, target.artifacts, exemplars, explicit_conventions=True)
+    assert [m["role"] for m in msgs] == ["system", "user", "assistant", "user", "assistant", "user"]
+    assert "proj_<snake_case_name>" in msgs[0]["content"]
+    assert _json.loads(msgs[2]["content"])["graph"]["facts"]
+
+    bad_path = tmp_path / "bad.jsonl"
+    bad_path.write_text(target.model_dump_json() + "\n")
+    with pytest.raises(ValueError, match="split=='train'"):
+        eval_vllm.select_train_few_shot_exemplars(bad_path, count=1)

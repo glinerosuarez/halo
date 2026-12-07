@@ -74,6 +74,37 @@ def build_extraction_messages(
     ]
 
 
+_CANONICAL_CONVENTIONS_ADDENDUM = """Additional canonical ID and value conventions (strictly match the provided demonstrations):
+- People: `emp_XXX` exactly from the org chart directory.
+- Projects: `proj_<snake_case_name>` (e.g. `proj_project_borealis`).
+- Clients: `client_<snake_case_name>` (e.g. `client_helix_diagnostics`).
+- Systems: `sys_<snake_case_name>` (e.g. `sys_flight_sim_core`).
+- Milestones / Budgets (if standalone): `ms_<snake_case_name>` / `budget_<snake_case_name>`.
+- Keep `object_value` concise and normalized (`YYYY-MM-DD` for TARGET_DATE, `$NNNk` / `$N.NM` for BUDGET, and exact wording style shown in the demonstrations)."""
+
+
+def build_few_shot_extraction_messages(
+    org_chart: CompanyOrgChart,
+    artifacts: list[EnterpriseArtifact],
+    exemplars: list[tuple[str, str]],
+    *,
+    explicit_conventions: bool = True,
+) -> list[dict[str, str]]:
+    """Build ontology-guided few-shot extraction messages using train-split exemplars."""
+    base_messages = build_extraction_messages(org_chart, artifacts)
+    system_text = (
+        f"{base_messages[0]['content']}\n\n{_CANONICAL_CONVENTIONS_ADDENDUM}"
+        if explicit_conventions
+        else base_messages[0]["content"]
+    )
+    messages: list[dict[str, str]] = [{"role": "system", "content": system_text}]
+    for ex_user, ex_assistant in exemplars:
+        messages.append({"role": "user", "content": ex_user})
+        messages.append({"role": "assistant", "content": ex_assistant})
+    messages.append(base_messages[1])
+    return messages
+
+
 def build_nebius_render_prompt(
     blueprint: EpisodeBlueprint, *, source_ids: set[str] | None = None
 ) -> list[dict[str, str]]:

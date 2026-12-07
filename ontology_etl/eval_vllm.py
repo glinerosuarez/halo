@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
-from ontology_etl.prompts import build_extraction_messages
+from ontology_etl.prompts import build_extraction_messages, build_few_shot_extraction_messages
 from ontology_etl.schema import RenderedEpisode
 from ontology_etl.verifier import VerificationResult, verify_episode
 
@@ -77,6 +77,52 @@ def load_episodes(path: Path, *, limit: int | None = None) -> list[RenderedEpiso
         if limit is not None and len(episodes) >= limit:
             break
     return episodes
+
+
+def select_train_few_shot_exemplars(
+    train_episodes_path: Path, count: int = 2
+) -> list[tuple[str, str]]:
+    """Deterministically pick `count` train-split exemplars with temporal, ACL, and multi-evidence coverage."""
+    if count <= 0:
+        raise ValueError("count must be positive")
+    from ontology_etl.build_dataset import synthesize_target_json
+
+    episodes = load_episodes(train_episodes_path)
+    if any(ep.split != "train" for ep in episodes):
+        raise ValueError(
+            f"Refusing few-shot exemplars from non-train file {train_episodes_path}: all episodes must have split=='train'"
+        )
+
+    qualifying = [
+        ep
+        for ep in episodes
+        if any(f.temporal_status == "SUPERSEDED" for f in ep.ground_truth.facts)
+        and any(f.acl_scope in {"hr_restricted", "exec_confidential"} for f in ep.ground_truth.facts)
+        and any(bool(f.supporting_evidence) for f in ep.ground_truth.facts)
+    ]
+    if len(qualifying) < count:
+        raise ValueError(
+            f"Found only {len(qualifying)} qualifying train exemplars in {train_episodes_path}; need {count}"
+        )
+
+    picked: list[RenderedEpisode] = []
+    seen_industries: set[str] = set()
+    for ep in qualifying:
+        if len(picked) >= count:
+            break
+        if ep.org_chart.industry not in seen_industries:
+            picked.append(ep)
+            seen_industries.add(ep.org_chart.industry)
+    for ep in qualifying:
+        if len(picked) >= count:
+            break
+        if ep not in picked:
+            picked.append(ep)
+
+    return [
+        (build_extraction_messages(ep.org_chart, ep.artifacts)[1]["content"], synthesize_target_json(ep))
+        for ep in picked
+    ]
 
 
 def _percentile(sorted_values: list[float], pct: float) -> float:
@@ -230,11 +276,21 @@ def evaluate_seed(
     max_tokens: int,
     temperature: float,
     reasoning_effort: str | None = None,
+    few_shot_exemplars: list[tuple[str, str]] | None = None,
+    explicit_conventions: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Run one full evaluation pass across episodes for a given seed."""
 
     def _run_one(idx: int, episode: RenderedEpisode) -> tuple[int, dict[str, Any]]:
-        messages = build_extraction_messages(episode.org_chart, episode.artifacts)
+        if few_shot_exemplars is not None or explicit_conventions:
+            messages = build_few_shot_extraction_messages(
+                episode.org_chart,
+                episode.artifacts,
+                few_shot_exemplars or [],
+                explicit_conventions=explicit_conventions,
+            )
+        else:
+            messages = build_extraction_messages(episode.org_chart, episode.artifacts)
         try:
             call_kwargs: dict[str, Any] = {
                 "base_url": base_url,
@@ -324,6 +380,9 @@ def main() -> None:
     parser.add_argument("--max-tokens", type=int, default=4096)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--few-shot-file", type=Path, default=None)
+    parser.add_argument("--few-shot-count", type=int, default=2)
+    parser.add_argument("--explicit-conventions", action="store_true")
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
 
@@ -336,6 +395,11 @@ def main() -> None:
         args.episodes, hf_dataset=args.hf_dataset, hf_filename=args.hf_filename
     )
     episodes = load_episodes(episodes_path, limit=args.limit)
+    few_shot_exemplars = (
+        select_train_few_shot_exemplars(args.few_shot_file, count=args.few_shot_count)
+        if args.few_shot_file is not None
+        else None
+    )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     seed_summaries: dict[int, dict[str, Any]] = {}
@@ -350,6 +414,8 @@ def main() -> None:
             max_tokens=args.max_tokens,
             temperature=args.temperature,
             reasoning_effort=args.reasoning_effort,
+            few_shot_exemplars=few_shot_exemplars,
+            explicit_conventions=args.explicit_conventions,
         )
         seed_summaries[seed] = seed_summary
         (args.output_dir / f"predictions_seed_{seed}.jsonl").write_text(
@@ -364,6 +430,9 @@ def main() -> None:
         "per_seed": {str(k): v for k, v in seed_summaries.items()},
         "aggregate": aggregate_across_seeds(seed_summaries),
     }
+    if args.few_shot_file is not None or args.explicit_conventions:
+        summary["few_shot_count"] = len(few_shot_exemplars or [])
+        summary["explicit_conventions"] = bool(args.explicit_conventions)
     (args.output_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     sys.stdout.write(format_summary_table(summary) + "\n")
 
