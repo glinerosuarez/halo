@@ -1,4 +1,4 @@
-"""Scale-to-zero OpenAI-compatible Modal vLLM server for live SFT v1 inference.
+"""Scale-to-zero OpenAI-compatible Modal vLLM server for live Stage-2 GRPO v2 inference.
 
 Deploy:
   MODAL_IMAGE_BUILDER_VERSION=2025.06 .venv/bin/modal deploy ontology_etl/modal_serve.py
@@ -13,8 +13,9 @@ import modal
 
 from ontology_etl.modal_eval import image, volume
 
-SERVED_MODEL_NAME = "ministral3-8b-sovereign-ontology-sft-v1"
-MODEL_PATH = "/mnt/halo/merged/sft-ministral3-8b-v1"
+SERVED_MODEL_NAME = "ministral3-8b-sovereign-ontology-grpo-v2"
+LEGACY_SERVED_MODEL_ALIAS = "ministral3-8b-sovereign-ontology-sft-v1"
+MODEL_PATH = "/mnt/halo/merged/grpo-ministral3-8b-v2"
 
 app = modal.App("halo-ontology-serve")
 
@@ -35,7 +36,7 @@ app = modal.App("halo-ontology-serve")
 @modal.concurrent(max_inputs=16)
 @modal.web_server(port=8000, startup_timeout=600)
 def serve_vllm() -> None:
-    """Launch OpenAI-compatible vLLM serving the merged SFT v1 weights on L40S."""
+    """Launch OpenAI-compatible vLLM serving merged Stage-2 SFT + Offline GRPO v2 weights on L40S."""
     api_key = os.environ.get("VLLM_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("VLLM_API_KEY must be set via modal-serve-secret")
@@ -46,6 +47,7 @@ def serve_vllm() -> None:
         MODEL_PATH,
         "--served-model-name",
         SERVED_MODEL_NAME,
+        LEGACY_SERVED_MODEL_ALIAS,
         "--host",
         "0.0.0.0",
         "--port",

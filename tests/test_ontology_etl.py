@@ -908,11 +908,12 @@ def test_eval_general_parsers_graders_and_aggregation(monkeypatch) -> None:
 
 
 def test_modal_serve_imports_cleanly() -> None:
-    """modal_serve must import cleanly with expected model name, volume path, and web endpoint."""
+    """modal_serve must import cleanly with expected model name, legacy alias, volume path, and web endpoint."""
     import ontology_etl.modal_serve as modal_serve
 
-    assert modal_serve.SERVED_MODEL_NAME == "ministral3-8b-sovereign-ontology-sft-v1"
-    assert modal_serve.MODEL_PATH == "/mnt/halo/merged/sft-ministral3-8b-v1"
+    assert modal_serve.SERVED_MODEL_NAME == "ministral3-8b-sovereign-ontology-grpo-v2"
+    assert modal_serve.LEGACY_SERVED_MODEL_ALIAS == "ministral3-8b-sovereign-ontology-sft-v1"
+    assert modal_serve.MODEL_PATH == "/mnt/halo/merged/grpo-ministral3-8b-v2"
     assert hasattr(modal_serve, "serve_vllm")
 
 

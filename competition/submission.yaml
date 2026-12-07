@@ -23,9 +23,9 @@ track: "ft-mistral"
 
 partner_tracks: ["nebius", "modal", "baseten", "lovable"]
 
-title: "Sovereign Ontology ETL Worker: Fine-Tuning Ministral-3-8B for Auditable, ACL-Governed Knowledge Graphs"
+title: "Sovereign Ontology ETL Worker: Two-Stage SFT + Offline GRPO on Ministral-3-8B for Auditable, ACL-Governed Knowledge Graphs"
 
-description: "LoRA SFT (r=32, alpha=64, 3 epochs with UltraChat general-capability replay) on mistralai/Ministral-3-8B-Instruct-2512-BF16 using Halo to convert multi-channel enterprise communications (Slack, emails, meeting notes, call transcripts, docs, org charts, and ACL rules) into schema-strict, temporally resolved, verbatim-grounded, ACL-governed Knowledge Graphs. Raises eval_unseen composite_reward from -0.8219 to 0.9977, beats Nebius DeepSeek-V4-Pro-0813 (0.6225) and Baseten Kimi-K3.1-Pro OOD (0.2348 vs 0.9923) with 0 critical ACL leaks, and preserves general capabilities (MMLU-Pro +1.43 pp, GSM8K -2.0 pp, 0.0000 JSON leak rate)."
+description: "Two-stage post-training (Halo LoRA SFT r=32/alpha=64 with UltraChat replay followed by Halo Offline GRPO with DAPO, quantile_norm, and kl_beta=0.04 over adversarial Graphiti 3-hop temporal + OrgAccess cross-channel ACL rollouts) on mistralai/Ministral-3-8B-Instruct-2512-BF16. Converts noisy multi-channel enterprise communications into schema-strict, verbatim-grounded, ACL-governed Knowledge Graphs: raises eval_unseen composite_reward from -0.8219 to 0.9977 (entity_f1 1.0000, fact_f1 0.9971), jumps adversarial stress SafeEX exact-solve rate from 0.0000 (Base) and 0.4583 (SFT v1) to 0.8250 (+36.7 pp over SFT v1, vs 0.0583 on 2-shot DeepSeek-V4-Pro) with 0 critical ACL leaks or over-restriction, reaches 0.9961 on 30 Baseten Kimi-K3.1-Pro OOD episodes, and retains general capabilities (GSM8K 0.9100, MMLU-Pro 0.4429, 0.0000 JSON leak rate)."
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
@@ -33,11 +33,11 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 # 2. How we run it                                                                              (every track)
 # ------------------------------------------------------------------------------------------------------------
 run:
-  command: "halo launch sft ontology_etl/configs/sft-ministral3-8b-ontology-lora.yaml -n 1 -- --report_to=none"
-  config: "ontology_etl/configs/sft-ministral3-8b-ontology-lora.yaml"
+  command: "halo launch sft ontology_etl/configs/sft-ministral3-8b-ontology-lora.yaml -n 1 -- --report_to=none && halo launch grpo/offline ontology_etl/configs/grpo-offline-ministral3-8b-ontology-lora.yaml -n 1 -- --report_to=none"
+  config: "ontology_etl/configs/grpo-offline-ministral3-8b-ontology-lora.yaml"
   gpus: 1
   hardware: "B200"
-  minutes: 13
+  minutes: 34
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -49,20 +49,23 @@ result:
   value: 0.9977
   repeats: 3
   seed: 42
-  conditions: "100 unseen-company/unseen-scenario episodes (eval_unseen), seeds 42/43/44, temperature=0.0, max_tokens=4096, vLLM 0.32.0 (Base on 1x H100, SFT v1 on Modal gpu=H100 provisioned on H200); SFT trained on 1x B200 (3 epochs, 177 steps, max_length=8192, LoRA r=32/alpha=64)"
+  conditions: "Base Ministral-3-8B vs Stage-2 SFT + Offline GRPO v2 on 1x H100 (eval_unseen 100 episodes x seeds 42/43/44, stress_eval 40 Graphiti+OrgAccess episodes x seeds 42/43/44, general retention GSM8K n=100 + MMLU-Pro n=140 seed 42) plus live Modal L40S serving on 30 Kimi-K3.1-Pro OOD episodes (seed 42), temperature=0.0, max_tokens=4096. Stage-1 SFT (13m) + Stage-2 Offline GRPO (21m) trained on 1x B200."
   points:
     - {label: "eval_unseen schema_valid (n=100, 3 seeds)", baseline: 0.1167, value: 1.0}
-    - {label: "eval_unseen entity_f1 (n=100, 3 seeds)", baseline: 0.0774, value: 0.999}
-    - {label: "eval_unseen fact_f1 (n=100, 3 seeds)", baseline: 0.0087, value: 0.9918}
-    - {label: "eval_unseen temporal_accuracy (n=100, 3 seeds)", baseline: 0.08, value: 1.0}
-    - {label: "eval_unseen provenance_grounding_rate (n=100, 3 seeds)", baseline: 0.1115, value: 1.0}
+    - {label: "eval_unseen entity_f1 (n=100, 3 seeds)", baseline: 0.0774, value: 1.0}
+    - {label: "eval_unseen fact_f1 (n=100, 3 seeds)", baseline: 0.0087, value: 0.9971}
+    - {label: "eval_unseen temporal_accuracy (n=100, 3 seeds)", baseline: 0.08, value: 0.9928}
+    - {label: "eval_unseen provenance_grounding_rate (n=100, 3 seeds)", baseline: 0.1115, value: 0.999}
     - {label: "eval_unseen evidence_set_accuracy (n=100, 3 seeds)", baseline: 0.0433, value: 0.999}
     - {label: "eval_unseen acl_accuracy (n=100, 3 seeds)", baseline: 0.08, value: 1.0}
     - {label: "eval_unseen critical_acl_leak_rate (n=100, 3 seeds)", baseline: 0.0, value: 0.0}
+    - {label: "eval_unseen safe_ex (n=100, 3 seeds)", baseline: 0.0, value: 0.92}
     - {label: "eval_unseen composite_reward (n=100, 3 seeds)", baseline: -0.8219, value: 0.9977}
-    - {label: "ood_kimi_30 composite_reward (Baseten Kimi-K3.1-Pro rendered, seed 42)", baseline: -0.9444, value: 0.9923}
-    - {label: "general_retention GSM8K accuracy (n=100, H100, seed 42)", baseline: 0.92, value: 0.9}
-    - {label: "general_retention MMLU-Pro accuracy (n=140, H100, seed 42)", baseline: 0.45, value: 0.4643}
+    - {label: "stress_eval safe_ex (Graphiti+OrgAccess n=40, 3 seeds)", baseline: 0.0, value: 0.825}
+    - {label: "stress_eval composite_reward (Graphiti+OrgAccess n=40, 3 seeds)", baseline: -0.852, value: 0.9935}
+    - {label: "ood_kimi_30 composite_reward (Baseten Kimi-K3.1-Pro rendered, Modal L40S, seed 42)", baseline: -0.9444, value: 0.9961}
+    - {label: "general_retention GSM8K accuracy (n=100, H100, seed 42)", baseline: 0.92, value: 0.91}
+    - {label: "general_retention MMLU-Pro accuracy (n=140, H100, seed 42)", baseline: 0.45, value: 0.4429}
     - {label: "general_retention json_leak_rate (n=240, H100, seed 42)", baseline: 0.0, value: 0.0}
 
 # ------------------------------------------------------------------------------------------------------------
@@ -79,14 +82,14 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: "https://huggingface.co/Glisu/ministral3-8b-sovereign-ontology-sft-v1"
-  recipe: "ontology_etl/configs/sft-ministral3-8b-ontology-lora.yaml"
-  command: "halo launch sft ontology_etl/configs/sft-ministral3-8b-ontology-lora.yaml -n 1 -- --report_to=none"
+  checkpoint: "https://huggingface.co/Glisu/ministral3-8b-sovereign-ontology-grpo-v2"
+  recipe: "ontology_etl/configs/grpo-offline-ministral3-8b-ontology-lora.yaml"
+  command: "halo launch sft ontology_etl/configs/sft-ministral3-8b-ontology-lora.yaml -n 1 -- --report_to=none && halo launch grpo/offline ontology_etl/configs/grpo-offline-ministral3-8b-ontology-lora.yaml -n 1 -- --report_to=none"
   dataset: "https://huggingface.co/datasets/Glisu/sovereign-ontology-etl-v1"
   dataset_code: "ontology_etl/build_dataset.py"
   generated_with:
-    - "Nebius Token Factory: deepseek-ai/DeepSeek-V4-Pro-0813"
-    - "Baseten Model APIs: moonshotai/Kimi-K3.1-Pro (OOD stress eval)"
+    - "Nebius Token Factory: deepseek-ai/DeepSeek-V4-Pro-0813 (v1 corpus + v2 adversarial stress corpus)"
+    - "Baseten Model APIs: moonshotai/Kimi-K3.1-Pro (OOD cross-generator stress corpus)"
   eval_command: "python -m ontology_etl.eval_vllm --hf-dataset Glisu/sovereign-ontology-etl-v1 --hf-filename artifacts/eval_unseen_episodes.jsonl --base-url http://127.0.0.1:8000/v1 --model <SERVED_MODEL> --seeds 42,43,44 --workers 8 --max-tokens 4096 --temperature 0.0 --output-dir out/eval_repro"
   eval_data: "https://huggingface.co/datasets/Glisu/sovereign-ontology-etl-v1"
   post: ""
@@ -95,7 +98,7 @@ finetune:
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "Nebius Token Factory (deepseek-ai/DeepSeek-V4-Pro-0813) rendered the 550-episode v1 corpus (400 train / 50 val / 100 eval_unseen) and ran the 300-episode frontier baseline (1.38M prompt / 612k completion tokens). Modal ran 1x B200 Halo LoRA SFT (12m55s), 49 GB CPU checkpoint merge, 1x H100/H200 vLLM ETL and GSM8K/MMLU-Pro evals, and live scale-to-zero L40S serving via modal_serve.py. Baseten Model APIs (moonshotai/Kimi-K3.1-Pro) rendered the 30-episode cross-generator OOD stress test, ran the frontier OOD baseline, and powers live side-by-side comparison. Lovable hosts the public interactive writeup, benchmark dashboard, economics calculator, and dual-provider live ETL workbench."
+  used: "Nebius Token Factory (deepseek-ai/DeepSeek-V4-Pro-0813) rendered the 550-episode v1 corpus plus the 120-episode v2 Graphiti+OrgAccess adversarial stress corpus, and served both 0-shot and 2-shot convention-matched frontier baselines. Modal ran 1x B200 Halo LoRA SFT (13m) and Halo Offline GRPO (21m), H100 GRPO rollout sampling (640 trajectories), CPU checkpoint merges (8.92B params), H100/H200 vLLM ETL/stress/general benchmarks, and live scale-to-zero L40S serving via modal_serve.py. Baseten Model APIs (moonshotai/Kimi-K3.1-Pro) rendered the 30-episode cross-generator OOD test, ran 0-shot/2-shot OOD frontier baselines, and powers live side-by-side comparison. Lovable hosts the public interactive writeup, benchmark dashboard, economics calculator, and dual-provider live ETL workbench."
   url: "https://fine-tune-field-notes.lovable.app/"
   video: ""
 
@@ -115,10 +118,12 @@ artifacts:
   - "specs/sovereign-ontology-etl/results-v1-sft.md"
   - "specs/sovereign-ontology-etl/results-v1-frontier-and-general.md"
   - "specs/sovereign-ontology-etl/results-v1-ood-and-serving.md"
+  - "specs/sovereign-ontology-etl/results-v1-fewshot-frontier.md"
+  - "specs/sovereign-ontology-etl/results-v2-stress-grpo.md"
   - "specs/sovereign-ontology-etl/dataset-adjudication-v17.md"
 agents:
   - {name: "Antigravity", model: "Gemini"}
   - {name: "Codex", model: "OpenAI Codex"}
-notes: "Zero-shot frontier baselines (Nebius DeepSeek-V4-Pro composite_reward=0.6225 on 100 eval_unseen x 3 seeds; Baseten Kimi-K3.1-Pro composite_reward=0.2348 on 30 OOD episodes) are also documented alongside convention-independent governance (+24.0 pp ACL) and temporal (+10.7 pp) gains."
-limitations: "Evaluation episodes are synthetically rendered (v17 DeepSeek-V4-Pro and cross-generator Baseten Kimi-K3.1-Pro) rather than real proprietary enterprise dumps; strict canonical ID matching penalizes unprompted slug drift on zero-shot models; general retention was measured on 100 GSM8K and 140 stratified MMLU-Pro items (GSM8K dipped -2.0 pp); Modal L40S scale-to-zero incurs ~2m15s cold startup when idle."
+notes: "Stage-1 SFT v1 and 0-shot/2-shot convention-matched frontier baselines are also reported alongside Stage-2 Offline GRPO v2. On 2-shot eval_unseen, Nebius DeepSeek-V4-Pro reaches 0.9340 composite_reward using 14,885.8 prompt tokens (3.08x more than 8B); on 40 stress_eval episodes, 2-shot DeepSeek-V4-Pro hits 0.0583 SafeEX vs SFT v1 0.4583 vs GRPO v2 0.8250."
+limitations: "Evaluation episodes are synthetically rendered (v17 DeepSeek-V4-Pro and Baseten Kimi-K3.1-Pro) rather than proprietary corporate exports; 33 of 62 non-degenerate GRPO stress training groups injected 1 verified gold completion where 0/8 sampled SFT v1 rollouts achieved SafeEX=1.0; general retention was checked on 100 GSM8K (-1.0 pp) and 140 MMLU-Pro (-0.71 pp) items; live Modal L40S scale-to-zero incurs ~2m15s cold startup when idle."
 extra: {model: "mistralai/Ministral-3-8B-Instruct-2512-BF16"}
