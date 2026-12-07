@@ -47,6 +47,22 @@ _QUALITY_FIELDS = (
 )
 
 
+def resolve_episodes_path(
+    episodes: Path | None,
+    *,
+    hf_dataset: str | None = None,
+    hf_filename: str = "artifacts/eval_unseen_episodes.jsonl",
+) -> Path:
+    """Resolve an episodes JSONL path from disk or Hugging Face dataset artifact."""
+    if episodes is not None and episodes.exists():
+        return episodes
+    if hf_dataset:
+        from huggingface_hub import hf_hub_download
+
+        return Path(hf_hub_download(repo_id=hf_dataset, filename=hf_filename, repo_type="dataset"))
+    raise ValueError("Provide an existing --episodes file or --hf-dataset")
+
+
 def load_episodes(path: Path, *, limit: int | None = None) -> list[RenderedEpisode]:
     """Load RenderedEpisode records from JSONL."""
     episodes: list[RenderedEpisode] = []
@@ -295,7 +311,9 @@ def format_summary_table(summary: dict[str, Any]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--episodes", type=Path, required=True)
+    parser.add_argument("--episodes", type=Path, default=None)
+    parser.add_argument("--hf-dataset", default=None)
+    parser.add_argument("--hf-filename", default="artifacts/eval_unseen_episodes.jsonl")
     parser.add_argument("--base-url", default=os.environ.get("VLLM_SERVER_URL", ""))
     parser.add_argument("--api-key-env", default="VLLM_API_KEY")
     parser.add_argument("--env-file", type=Path, default=Path(".env"))
@@ -314,7 +332,10 @@ def main() -> None:
 
     api_key = load_api_key(args.api_key_env, args.env_file)
     seeds = [int(item.strip()) for item in args.seeds.split(",") if item.strip()]
-    episodes = load_episodes(args.episodes, limit=args.limit)
+    episodes_path = resolve_episodes_path(
+        args.episodes, hf_dataset=args.hf_dataset, hf_filename=args.hf_filename
+    )
+    episodes = load_episodes(episodes_path, limit=args.limit)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     seed_summaries: dict[int, dict[str, Any]] = {}

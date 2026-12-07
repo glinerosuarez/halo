@@ -1049,3 +1049,96 @@ def test_export_demo_samples_selects_diverse_episodes() -> None:
     for sample in selected:
         assert "system_prompt" in sample and "user_prompt" in sample
         assert sample["reference_graph"]["facts"]
+
+
+def test_eval_vllm_resolve_episodes_path_supports_hf_dataset(tmp_path, monkeypatch) -> None:
+    """resolve_episodes_path must prefer existing local paths and fall back cleanly to hf_hub_download."""
+    import huggingface_hub
+
+    import ontology_etl.eval_vllm as eval_vllm
+
+    local_ep = tmp_path / "ep.jsonl"
+    local_ep.write_text("{}\n")
+    assert eval_vllm.resolve_episodes_path(local_ep) == local_ep
+
+    dl_file = tmp_path / "dl.jsonl"
+    dl_file.write_text("{}\n")
+    seen_calls: list[tuple[str, str, str]] = []
+
+    def _fake_download(*, repo_id, filename, repo_type):
+        seen_calls.append((repo_id, filename, repo_type))
+        return str(dl_file)
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", _fake_download)
+    resolved = eval_vllm.resolve_episodes_path(
+        None,
+        hf_dataset="Glisu/sovereign-ontology-etl-v1",
+        hf_filename="artifacts/eval_unseen_episodes.jsonl",
+    )
+    assert resolved == dl_file
+    assert seen_calls == [
+        ("Glisu/sovereign-ontology-etl-v1", "artifacts/eval_unseen_episodes.jsonl", "dataset")
+    ]
+
+
+def test_submission_yaml_matches_template_keys_and_types() -> None:
+    """competition/submission.yaml must preserve exact template keys and valid field types."""
+    from pathlib import Path
+
+    import yaml
+
+    data = yaml.safe_load(Path("competition/submission.yaml").read_text())
+    expected_top = {
+        "schema",
+        "track",
+        "partner_tracks",
+        "title",
+        "description",
+        "base_commit",
+        "run",
+        "result",
+        "optimization",
+        "finetune",
+        "partner",
+        "final_review",
+        "trajectories",
+        "builds_on",
+        "writeup",
+        "artifacts",
+        "agents",
+        "notes",
+        "limitations",
+        "extra",
+    }
+    assert set(data.keys()) == expected_top
+    assert set(data["run"].keys()) == {"command", "config", "gpus", "hardware", "minutes"}
+    assert set(data["result"].keys()) == {
+        "metric",
+        "unit",
+        "baseline",
+        "value",
+        "repeats",
+        "seed",
+        "conditions",
+        "points",
+    }
+    assert set(data["optimization"].keys()) == {"category", "dataset", "subset", "dataset_reason", "post"}
+    assert set(data["finetune"].keys()) == {
+        "checkpoint",
+        "recipe",
+        "command",
+        "dataset",
+        "dataset_code",
+        "generated_with",
+        "eval_command",
+        "eval_data",
+        "post",
+    }
+    assert set(data["partner"].keys()) == {"used", "url", "video"}
+    assert data["schema"] == 1
+    assert data["track"] == "ft-mistral"
+    assert data["partner_tracks"] == ["nebius", "modal", "baseten", "lovable"]
+    assert data["writeup"] == "https://fine-tune-field-notes.lovable.app/"
+    assert isinstance(data["final_review"], bool)
+    assert all(isinstance(v, str) for v in data["extra"].values())
+    assert len(data["result"]["points"]) >= 9
