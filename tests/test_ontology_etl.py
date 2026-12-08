@@ -1661,3 +1661,47 @@ def test_muse_glimmer_sft_config_and_vllm_serve_flags(monkeypatch) -> None:
         seed=42,
     )
     assert text == "" and pt == 12 and ct == 4096
+
+
+def test_stage2_ablation_and_fp8_bench_configs() -> None:
+    """Stage-2 Stress-SFT, Muse-Glimmer Offline GRPO, and L40S FP8 serve builders must match Halo schema."""
+    import ontology_etl.modal_eval as modal_eval
+    import ontology_etl.modal_grpo as modal_grpo
+    import ontology_etl.modal_train as modal_train
+
+    sft_cfg = modal_train.build_sft_config_dict(
+        output_dir="/mnt/halo/checkpoints/stress-sft-test",
+        model_family="muse_glimmer",
+        model_path_override="/mnt/halo/merged/sft-muse-glimmer-30b-v3",
+        local_dataset_path="/mnt/halo/datasets/stress_sft/train.jsonl",
+        test_size=0.1,
+        lr=2e-5,
+    )
+    assert sft_cfg["model_name_or_path"] == "/mnt/halo/merged/sft-muse-glimmer-30b-v3"
+    assert "model_revision" not in sft_cfg
+    assert sft_cfg["dataset"] == ["/mnt/halo/datasets/stress_sft/train.jsonl"]
+    assert "dataset_ratio" not in sft_cfg
+    assert sft_cfg["test_size"] == pytest.approx(0.1)
+
+    grpo_cfg = modal_grpo.build_offline_grpo_config_dict(
+        model_path="/mnt/halo/merged/sft-muse-glimmer-30b-v3",
+        dataset_path="/mnt/halo/datasets/stress_grpo_v3_30b/rollouts.jsonl",
+        output_dir="/mnt/halo/checkpoints/grpo-muse-glimmer-30b-v3",
+        model_family="muse_glimmer",
+        kl_beta=0.08,
+    )
+    assert grpo_cfg["lora_r"] == 64
+    assert grpo_cfg["lora_alpha"] == 128
+    assert grpo_cfg["lora_target_modules"] == modal_grpo.MUSE_GLIMMER_LORA_REGEX
+    assert grpo_cfg["max_prompt_length"] == 6144
+    assert grpo_cfg["kl_beta"] == pytest.approx(0.08)
+    assert grpo_cfg["force_chat_template"] is True
+    assert grpo_cfg["chat_template"] == modal_grpo.MUSE_GLIMMER_CHAT_TEMPLATE
+
+    fp8_cmd = modal_eval.build_vllm_serve_cmd(
+        "/mnt/halo/merged/grpo-ministral3-8b-v3",
+        "grpo-ministral3-8b-v3",
+        quantization="fp8",
+    )
+    assert "--quantization" in fp8_cmd and "fp8" in fp8_cmd
+    assert "--gpu-memory-utilization" in fp8_cmd and "0.9" in fp8_cmd

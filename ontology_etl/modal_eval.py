@@ -128,6 +128,8 @@ def build_vllm_serve_cmd(
     model_revision: str = "",
     lora_path: str = "",
     max_model_len: int = 12288,
+    quantization: str = "",
+    gpu_memory_utilization: float | None = None,
 ) -> list[str]:
     """Construct the vllm serve CLI argument list for Ministral-3 or Muse-Glimmer."""
     family = model_family.strip().lower()
@@ -146,6 +148,11 @@ def build_vllm_serve_cmd(
         str(int(max_model_len)),
         "--enable-prefix-caching",
     ]
+    quant = quantization.strip().lower()
+    if quant == "fp8":
+        cmd.extend(["--quantization", "fp8", "--gpu-memory-utilization", str(gpu_memory_utilization or 0.90)])
+    elif gpu_memory_utilization is not None:
+        cmd.extend(["--gpu-memory-utilization", str(gpu_memory_utilization)])
     rev = model_revision.strip()
     if not rev and family == "muse_glimmer" and "/" in model_source and not model_source.startswith("/"):
         rev = MUSE_GLIMMER_REVISION
@@ -182,6 +189,7 @@ def _running_vllm_server(
     model_family: str = "ministral3",
     model_revision: str = "",
     lora_path: str = "",
+    quantization: str = "",
 ) -> Iterator[None]:
     """Start local vllm serve, wait until healthy, and terminate cleanly on exit."""
     import subprocess
@@ -196,6 +204,7 @@ def _running_vllm_server(
         model_family=model_family,
         model_revision=model_revision,
         lora_path=lora_path,
+        quantization=quantization,
     )
     proc = subprocess.Popen(cmd, stdout=log_handle, stderr=subprocess.STDOUT)
     try:
@@ -246,13 +255,14 @@ def _execute_vllm_eval(
     model_family: str = "ministral3",
     model_revision: str = "",
     lora_subdir: str = "",
+    quantization: str = "",
     seeds_csv: str = "42,43,44",
     workers: int = 8,
     max_tokens: int = 4096,
     temperature: float = 0.0,
     limit: int | None = None,
 ) -> dict[str, Any]:
-    """Shared implementation for H100 and H200 vLLM ETL evaluations."""
+    """Shared implementation for H100, H200, and L40S vLLM ETL evaluations."""
     from ontology_etl.eval_vllm import aggregate_across_seeds, evaluate_seed, load_episodes
 
     for subdir in ("hf", "tmp", "evals"):
@@ -273,6 +283,7 @@ def _execute_vllm_eval(
         model_family=model_family,
         model_revision=model_revision,
         lora_path=lora_path,
+        quantization=quantization,
     ):
         gpu_after_load = _query_nvidia_smi()
         out_dir = Path(f"/mnt/halo/evals/{run_name}")
@@ -302,6 +313,7 @@ def _execute_vllm_eval(
             "model": served_model,
             "model_source": model_source,
             "lora_path": lora_path,
+            "quantization": quantization or "auto",
             "num_episodes": len(episodes),
             "seeds": seeds,
             "gpu_after_load": gpu_after_load,
@@ -328,6 +340,7 @@ def run_vllm_eval(
     model_family: str = "ministral3",
     model_revision: str = "",
     lora_subdir: str = "",
+    quantization: str = "",
     seeds_csv: str = "42,43,44",
     workers: int = 8,
     max_tokens: int = 4096,
@@ -342,6 +355,7 @@ def run_vllm_eval(
         model_family=model_family,
         model_revision=model_revision,
         lora_subdir=lora_subdir,
+        quantization=quantization,
         seeds_csv=seeds_csv,
         workers=workers,
         max_tokens=max_tokens,
@@ -364,6 +378,7 @@ def run_vllm_eval_h200(
     model_family: str = "muse_glimmer",
     model_revision: str = "",
     lora_subdir: str = "",
+    quantization: str = "",
     seeds_csv: str = "42,43,44",
     workers: int = 8,
     max_tokens: int = 4096,
@@ -378,6 +393,45 @@ def run_vllm_eval_h200(
         model_family=model_family,
         model_revision=model_revision,
         lora_subdir=lora_subdir,
+        quantization=quantization,
+        seeds_csv=seeds_csv,
+        workers=workers,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        limit=limit,
+    )
+
+
+@app.function(
+    image=image,
+    gpu="L40S",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def run_vllm_eval_l40s(
+    episodes_jsonl_text: str,
+    run_name: str,
+    model_subdir: str = "",
+    model_family: str = "ministral3",
+    model_revision: str = "",
+    lora_subdir: str = "",
+    quantization: str = "",
+    seeds_csv: str = "42",
+    workers: int = 8,
+    max_tokens: int = 4096,
+    temperature: float = 0.0,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """Serve and benchmark BF16 vs FP8 throughput & quality on a single 48 GB L40S."""
+    return _execute_vllm_eval(
+        episodes_jsonl_text=episodes_jsonl_text,
+        run_name=run_name,
+        model_subdir=model_subdir,
+        model_family=model_family,
+        model_revision=model_revision,
+        lora_subdir=lora_subdir,
+        quantization=quantization,
         seeds_csv=seeds_csv,
         workers=workers,
         max_tokens=max_tokens,
@@ -711,6 +765,8 @@ def main(
     model_family: str = "ministral3",
     model_revision: str = "",
     lora_subdir: str = "",
+    gpu: str = "",
+    quantization: str = "",
     seeds: str = "42,43,44",
     workers: int = 8,
     max_tokens: int = 4096,
@@ -722,7 +778,12 @@ def main(
     mmlu_per_category: int = 10,
 ) -> None:
     family = model_family.strip().lower()
-    use_h200 = family == "muse_glimmer"
+    gpu_choice = gpu.strip().lower()
+    if mode == "fp8_bench":
+        gpu_choice = gpu_choice or "l40s"
+        mode = "etl"
+    use_h200 = (gpu_choice == "h200") or (not gpu_choice and family == "muse_glimmer")
+    use_l40s = gpu_choice == "l40s"
 
     if mode == "external":
         ext_seed = int(seeds.split(",")[0].strip()) if seeds.strip() else 42
@@ -786,7 +847,12 @@ def main(
 
     episodes_path = Path(episodes)
     episodes_text = episodes_path.read_text()
-    fn = run_vllm_eval_h200 if use_h200 else run_vllm_eval
+    if use_l40s:
+        fn = run_vllm_eval_l40s
+    elif use_h200:
+        fn = run_vllm_eval_h200
+    else:
+        fn = run_vllm_eval
     summary = fn.remote(
         episodes_jsonl_text=episodes_text,
         run_name=run_name,
@@ -794,6 +860,7 @@ def main(
         model_family=family,
         model_revision=model_revision,
         lora_subdir=lora_subdir,
+        quantization=quantization,
         seeds_csv=seeds,
         workers=workers,
         max_tokens=max_tokens,

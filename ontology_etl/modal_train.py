@@ -61,9 +61,12 @@ volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 
 def build_sft_config_dict(
     *,
-    dataset_repo: str,
+    dataset_repo: str = "",
     output_dir: str,
     model_family: str = "ministral3",
+    model_path_override: str = "",
+    local_dataset_path: str = "",
+    test_size: float = 0.1,
     replay_ratio: float = 0.00035,
     epochs: float = 3.0,
     lora_r: int | None = None,
@@ -76,18 +79,28 @@ def build_sft_config_dict(
     if family not in {"ministral3", "muse_glimmer"}:
         raise ValueError(f"Unsupported model_family {model_family!r}; expected 'ministral3' or 'muse_glimmer'")
 
-    datasets: list[str] = [dataset_repo]
-    ratios: list[float] = [1.0]
-    if replay_ratio > 0:
-        datasets.append("HuggingFaceH4/ultrachat_200k@train_sft")
-        ratios.append(float(replay_ratio))
+    local_ds = local_dataset_path.strip()
+    if local_ds:
+        datasets: list[str] = [local_ds]
+        ratios: list[float] | None = None
+    else:
+        if not dataset_repo.strip():
+            raise ValueError("dataset_repo or local_dataset_path must be provided")
+        datasets = [dataset_repo]
+        ratios = [1.0]
+        if replay_ratio > 0:
+            datasets.append("HuggingFaceH4/ultrachat_200k@train_sft")
+            ratios.append(float(replay_ratio))
 
+    override_path = model_path_override.strip()
     effective_lora_r = int(lora_r) if lora_r is not None else (64 if family == "muse_glimmer" else 32)
     cfg: dict[str, Any] = {
-        "model_name_or_path": MUSE_GLIMMER_MODEL_ID if family == "muse_glimmer" else BASE_MODEL_ID,
+        "model_name_or_path": override_path
+        if override_path
+        else (MUSE_GLIMMER_MODEL_ID if family == "muse_glimmer" else BASE_MODEL_ID),
         "use_liger_kernel": False,
         "dataset": datasets,
-        "dataset_ratio": ratios,
+        **({"dataset_ratio": ratios} if ratios is not None else {"test_size": float(test_size)}),
         "conversation_field": "messages",
         "use_peft": True,
         "lora_r": effective_lora_r,
@@ -117,7 +130,8 @@ def build_sft_config_dict(
         "dataloader_num_workers": 4,
     }
     if family == "muse_glimmer":
-        cfg["model_revision"] = MUSE_GLIMMER_REVISION
+        if not override_path:
+            cfg["model_revision"] = MUSE_GLIMMER_REVISION
         cfg["chat_template"] = MUSE_GLIMMER_CHAT_TEMPLATE
         cfg["force_chat_template"] = True
         cfg["assistant_message_template"] = "<|start|>assistant"
@@ -158,11 +172,13 @@ def _merge_and_push_adapter(
     streaming: bool = False,
 ) -> str:
     """Merge the latest PEFT adapter into BF16 weights and optionally upload privately to Hugging Face."""
+    import json
     import os
     import subprocess
     import sys
 
     resolved_adapter = resolve_adapter_dir(adapter_root)
+    base_path = str(json.loads((resolved_adapter / "adapter_config.json").read_text()).get("base_model_name_or_path", ""))
     os.chdir("/workspace")
     cmd = [
         sys.executable,
@@ -174,7 +190,7 @@ def _merge_and_push_adapter(
         "--dtype",
         "bfloat16",
     ]
-    if model_family.strip().lower() == "muse_glimmer":
+    if model_family.strip().lower() == "muse_glimmer" and not base_path.startswith("/"):
         cmd.extend(["--base_revision", MUSE_GLIMMER_REVISION])
     if streaming:
         cmd.append("--streaming")
@@ -202,9 +218,12 @@ def _merge_and_push_adapter(
     timeout=4 * 3600,
 )
 def train_sft(
-    dataset_repo: str,
+    dataset_repo: str = "",
     run_name: str = "sft-ministral3-8b-v1",
     model_family: str = "ministral3",
+    base_model_subdir: str = "",
+    local_dataset_text: str = "",
+    test_size: float = 0.1,
     hub_model_id: str = "",
     replay_ratio: float = 0.00035,
     epochs: float = 3.0,
@@ -218,8 +237,23 @@ def train_sft(
     import os
     import subprocess
 
-    for subdir in ("hf", "hf/datasets", "tmp", "checkpoints", "merged", "evals"):
+    for subdir in ("hf", "hf/datasets", "tmp", "checkpoints", "merged", "evals", "datasets"):
         (Path("/mnt/halo") / subdir).mkdir(parents=True, exist_ok=True)
+
+    model_path_override = ""
+    if base_model_subdir.strip():
+        candidate = Path(f"/mnt/halo/merged/{base_model_subdir.strip()}")
+        if not candidate.exists():
+            raise FileNotFoundError(f"Merged base checkpoint missing on Volume: {candidate}")
+        model_path_override = str(candidate)
+
+    local_dataset_path = ""
+    if local_dataset_text.strip():
+        ds_dir = Path(f"/mnt/halo/datasets/{run_name}_sft")
+        ds_dir.mkdir(parents=True, exist_ok=True)
+        ds_file = ds_dir / "train.jsonl"
+        ds_file.write_text(local_dataset_text)
+        local_dataset_path = str(ds_file)
 
     adapter_root = Path(f"/mnt/halo/checkpoints/{run_name}")
     merged_dir = Path(f"/mnt/halo/merged/{run_name}")
@@ -229,6 +263,9 @@ def train_sft(
             dataset_repo=dataset_repo,
             output_dir=str(adapter_root),
             model_family=model_family,
+            model_path_override=model_path_override,
+            local_dataset_path=local_dataset_path,
+            test_size=test_size,
             replay_ratio=replay_ratio,
             epochs=epochs,
             lora_r=lora_r,
@@ -338,6 +375,9 @@ def main(
     dataset_repo: str = "",
     run_name: str = "sft-ministral3-8b-v1",
     model_family: str = "ministral3",
+    base_model_subdir: str = "",
+    local_dataset_file: str = "",
+    test_size: float = 0.1,
     hub_model_id: str = "",
     replay_ratio: float = 0.00035,
     epochs: float = 3.0,
@@ -365,12 +405,16 @@ def main(
                 model_family=model_family,
             )
     else:
-        if not dataset_repo.strip():
-            raise ValueError("--dataset-repo is required unless --merge-only is passed")
+        local_text = Path(local_dataset_file).read_text() if local_dataset_file.strip() else ""
+        if not dataset_repo.strip() and not local_text.strip():
+            raise ValueError("Provide --dataset-repo or --local-dataset-file unless --merge-only is passed")
         result = train_sft.remote(
             dataset_repo=dataset_repo,
             run_name=run_name,
             model_family=model_family,
+            base_model_subdir=base_model_subdir,
+            local_dataset_text=local_text,
+            test_size=test_size,
             hub_model_id=hub_model_id,
             replay_ratio=replay_ratio,
             epochs=epochs,

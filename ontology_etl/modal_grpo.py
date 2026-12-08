@@ -28,6 +28,12 @@ MINISTRAL3_LORA_REGEX = (
     r".*language_model\.layers\.\d+\."
     r"(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))"
 )
+MUSE_GLIMMER_LORA_REGEX = (
+    r".*language_model\.layers\.\d+\."
+    r"(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))"
+)
+MUSE_GLIMMER_CHAT_TEMPLATE = "/opt/halo/muse-glimmer-reasoning-effort.jinja"
+_REPO_ROOT = Path(__file__).resolve().parent.parent
 
 app = modal.App("halo-ontology-grpo")
 
@@ -54,7 +60,11 @@ _rollout_base_image = (
     )
 )
 
-rollout_image = _rollout_base_image.add_local_python_source("ontology_etl")
+rollout_image = _rollout_base_image.add_local_file(
+    _REPO_ROOT / "jinja-templates" / "muse-glimmer" / "muse-glimmer-reasoning-effort.jinja",
+    MUSE_GLIMMER_CHAT_TEMPLATE,
+    copy=True,
+).add_local_python_source("ontology_etl")
 
 # Byte-for-byte match with ontology_etl/modal_train.py so Modal reuses cached Blackwell layers.
 train_image = (
@@ -75,6 +85,11 @@ train_image = (
             "TMPDIR": "/mnt/halo/tmp",
             "HALO_DATA_ROOT": "/mnt/halo",
         }
+    )
+    .add_local_file(
+        _REPO_ROOT / "jinja-templates" / "muse-glimmer" / "muse-glimmer-reasoning-effort.jinja",
+        MUSE_GLIMMER_CHAT_TEMPLATE,
+        copy=True,
     )
 )
 
@@ -160,26 +175,37 @@ def build_offline_grpo_config_dict(
     model_path: str,
     dataset_path: str,
     output_dir: str,
+    model_family: str = "ministral3",
     test_size: float = 0.1,
-    lora_r: int = 32,
+    lora_r: int | None = None,
     lr: float = 2e-5,
     epochs: float = 3.0,
     kl_beta: float = 0.04,
     grad_accum: int = 4,
-    max_prompt_length: int = 8192,
+    max_prompt_length: int | None = None,
     max_completion_length: int = 2560,
     seed: int = 42,
 ) -> dict[str, Any]:
     """Build a validated Halo OfflineGRPOConfig YAML dictionary."""
-    return {
+    family = model_family.strip().lower()
+    if family not in {"ministral3", "muse_glimmer"}:
+        raise ValueError(f"Unsupported model_family {model_family!r}")
+
+    eff_r = int(lora_r) if lora_r is not None else (64 if family == "muse_glimmer" else 32)
+    eff_prompt_len = (
+        int(max_prompt_length)
+        if max_prompt_length is not None
+        else (6144 if family == "muse_glimmer" else 8192)
+    )
+    cfg: dict[str, Any] = {
         "model_name_or_path": model_path,
         "use_liger_kernel": False,
         "dataset": [dataset_path],
         "test_size": float(test_size),
         "use_peft": True,
-        "lora_r": int(lora_r),
-        "lora_alpha": int(lora_r) * 2,
-        "lora_target_modules": MINISTRAL3_LORA_REGEX,
+        "lora_r": eff_r,
+        "lora_alpha": eff_r * 2,
+        "lora_target_modules": MUSE_GLIMMER_LORA_REGEX if family == "muse_glimmer" else MINISTRAL3_LORA_REGEX,
         "loss_type": "dapo",
         "advantage_method": "quantile_norm",
         "best_completion_emphasis": 1.5,
@@ -199,7 +225,7 @@ def build_offline_grpo_config_dict(
         "weight_decay": 0.01,
         "lr_scheduler_type": "cosine",
         "warmup_steps": 5,
-        "max_prompt_length": int(max_prompt_length),
+        "max_prompt_length": eff_prompt_len,
         "max_completion_length": int(max_completion_length),
         "output_dir": output_dir,
         "eval_strategy": "epoch",
@@ -214,6 +240,10 @@ def build_offline_grpo_config_dict(
         "dataloader_drop_last": False,
         "seed": int(seed),
     }
+    if family == "muse_glimmer":
+        cfg["chat_template"] = MUSE_GLIMMER_CHAT_TEMPLATE
+        cfg["force_chat_template"] = True
+    return cfg
 
 
 def build_offline_grpo_config_yaml(**kwargs: Any) -> str:
@@ -237,7 +267,29 @@ def _resolve_adapter_dir(output_dir: Path) -> Path:
     return candidates[-1][1]
 
 
-def _build_grpo_model_card(run_name: str, hub_model_id: str) -> str:
+def _build_grpo_model_card(run_name: str, hub_model_id: str, model_family: str = "ministral3") -> str:
+    family = model_family.strip().lower()
+    if family == "muse_glimmer":
+        return f"""---
+license: apache-2.0
+base_model: meta-models/Muse-Glimmer-30B
+tags:
+  - halo
+  - grpo
+  - offline-grpo
+  - ontology-extraction
+  - whitecircle-halo-competition
+  - ft-meta
+---
+
+# {hub_model_id}
+
+Stage-2 **SFT + Halo Offline GRPO** checkpoint (`{run_name}`) for the White Circle Halo Competition (`ft-meta` track).
+
+- **Base model:** `meta-models/Muse-Glimmer-30B` (`1297fd7dfeac4598948a5d15886968435c81c2b7`)
+- **Stage 1 (`SFT v3`):** LoRA (`r=64`, `alpha=128`) trained with Halo on `Glisu/sovereign-ontology-etl-v3` + `HuggingFaceH4/ultrachat_200k` replay
+- **Stage 2 (Offline GRPO):** Halo `OfflineGRPOTrainer` (`loss_type: dapo`, `advantage_method: quantile_norm`, `best_completion_emphasis: 1.5`) trained on `stress_train` rollouts verified by deterministic `SafeEX` + ACL/temporal/provenance rewards
+"""
     return f"""---
 license: apache-2.0
 base_model: mistralai/Ministral-3-8B-Instruct-2512-BF16
@@ -255,13 +307,19 @@ tags:
 Stage-2 **SFT + Halo Offline GRPO** checkpoint (`{run_name}`) for the White Circle Halo Competition (`ft-mistral` track).
 
 - **Base model:** `mistralai/Ministral-3-8B-Instruct-2512-BF16`
-- **Stage 1 (SFT v1):** LoRA (`r=32`, `alpha=64`) trained with Halo on `Glisu/sovereign-ontology-etl-v1` + `HuggingFaceH4/ultrachat_200k` replay
-- **Stage 2 (Offline GRPO v2):** Halo `OfflineGRPOTrainer` (`loss_type: dapo`, `advantage_method: quantile_norm`, `best_completion_emphasis: 1.5`, `kl_beta: 0.04`) trained on `stress_grpo_v2` rollouts verified by deterministic `SafeEX` + ACL/temporal/provenance rewards
+- **Stage 1 (`SFT v3`):** LoRA (`r=32`, `alpha=64`) trained with Halo on `Glisu/sovereign-ontology-etl-v3` + `HuggingFaceH4/ultrachat_200k` replay
+- **Stage 2 (Offline GRPO):** Halo `OfflineGRPOTrainer` (`loss_type: dapo`, `advantage_method: quantile_norm`, `best_completion_emphasis: 1.5`) trained on `stress_train` rollouts verified by deterministic `SafeEX` + ACL/temporal/provenance rewards
 """
 
 
 @contextmanager
-def _running_vllm_server(model_source: str, served_model: str, log_path: Path) -> Iterator[None]:
+def _running_vllm_server(
+    model_source: str,
+    served_model: str,
+    log_path: Path,
+    *,
+    model_family: str = "ministral3",
+) -> Iterator[None]:
     import subprocess
     import urllib.error
     import urllib.request
@@ -281,10 +339,19 @@ def _running_vllm_server(model_source: str, served_model: str, log_path: Path) -
         "12288",
         "--enable-prefix-caching",
     ]
+    if model_family.strip().lower() == "muse_glimmer":
+        cmd.extend(
+            [
+                "--chat-template",
+                MUSE_GLIMMER_CHAT_TEMPLATE,
+                "--reasoning-parser",
+                "muse_glimmer",
+            ]
+        )
     proc = subprocess.Popen(cmd, stdout=log_handle, stderr=subprocess.STDOUT)
     try:
         ready = False
-        deadline = time.monotonic() + 600.0
+        deadline = time.monotonic() + 1200.0
         while time.monotonic() < deadline:
             if proc.poll() is not None:
                 log_handle.flush()
@@ -323,24 +390,18 @@ def _query_gpu_name() -> str:
     return proc.stdout.strip()
 
 
-@app.function(
-    image=rollout_image,
-    gpu="H100",
-    volumes={"/mnt/halo": volume},
-    secrets=[modal.Secret.from_name("huggingface-secret")],
-    timeout=3600,
-)
-def sample_grpo_rollouts(
+def _execute_sample_grpo_rollouts(
     episodes_jsonl_text: str,
     base_model_subdir: str = "sft-ministral3-8b-v1",
     dataset_name: str = "stress_grpo_v2",
+    model_family: str = "ministral3",
     num_generations: int = 8,
     temperature: float = 0.7,
     top_p: float = 0.95,
     max_tokens: int = 2560,
     seed_start: int = 101,
 ) -> dict[str, Any]:
-    """Sample G rollouts per stress_train episode via local vLLM and build Halo Offline GRPO JSONL."""
+    """Shared implementation for H100 and H200 vLLM rollout sampling."""
     import urllib.request
 
     from ontology_etl.eval_vllm import load_episodes
@@ -387,7 +448,12 @@ def sample_grpo_rollouts(
             data = json.load(resp)
         return data["choices"][0]["message"].get("content") or ""
 
-    with _running_vllm_server(model_source, base_model_subdir, Path(f"/tmp/vllm_{dataset_name}.log")):
+    with _running_vllm_server(
+        model_source,
+        base_model_subdir,
+        Path(f"/tmp/vllm_{dataset_name}.log"),
+        model_family=model_family,
+    ):
         gpu_info = _query_gpu_name()
         for ep in episodes:
             messages = build_extraction_messages(ep.org_chart, ep.artifacts)
@@ -428,6 +494,7 @@ def sample_grpo_rollouts(
     elapsed_s = round(time.perf_counter() - t_start, 2)
     manifest: dict[str, Any] = {
         "dataset_name": dataset_name,
+        "model_family": model_family,
         "base_model_subdir": base_model_subdir,
         "num_generations": num_generations,
         "temperature": temperature,
@@ -447,6 +514,70 @@ def sample_grpo_rollouts(
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     volume.commit()
     return manifest
+
+
+@app.function(
+    image=rollout_image,
+    gpu="H100",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def sample_grpo_rollouts(
+    episodes_jsonl_text: str,
+    base_model_subdir: str = "sft-ministral3-8b-v1",
+    dataset_name: str = "stress_grpo_v2",
+    model_family: str = "ministral3",
+    num_generations: int = 8,
+    temperature: float = 0.7,
+    top_p: float = 0.95,
+    max_tokens: int = 2560,
+    seed_start: int = 101,
+) -> dict[str, Any]:
+    """Sample G rollouts per stress_train episode on H100 via local vLLM."""
+    return _execute_sample_grpo_rollouts(
+        episodes_jsonl_text=episodes_jsonl_text,
+        base_model_subdir=base_model_subdir,
+        dataset_name=dataset_name,
+        model_family=model_family,
+        num_generations=num_generations,
+        temperature=temperature,
+        top_p=top_p,
+        max_tokens=max_tokens,
+        seed_start=seed_start,
+    )
+
+
+@app.function(
+    image=rollout_image,
+    gpu="H200",
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def sample_grpo_rollouts_h200(
+    episodes_jsonl_text: str,
+    base_model_subdir: str = "sft-muse-glimmer-30b-v3",
+    dataset_name: str = "stress_grpo_v3_30b",
+    model_family: str = "muse_glimmer",
+    num_generations: int = 8,
+    temperature: float = 0.7,
+    top_p: float = 0.95,
+    max_tokens: int = 2560,
+    seed_start: int = 101,
+) -> dict[str, Any]:
+    """Sample G rollouts per stress_train episode on H200 (141 GB VRAM) via local vLLM."""
+    return _execute_sample_grpo_rollouts(
+        episodes_jsonl_text=episodes_jsonl_text,
+        base_model_subdir=base_model_subdir,
+        dataset_name=dataset_name,
+        model_family=model_family,
+        num_generations=num_generations,
+        temperature=temperature,
+        top_p=top_p,
+        max_tokens=max_tokens,
+        seed_start=seed_start,
+    )
 
 
 @app.function(
@@ -485,19 +616,14 @@ def train_offline_grpo(
     }
 
 
-@app.function(
-    image=train_image,
-    cpu=8.0,
-    memory=49152,
-    volumes={"/mnt/halo": volume},
-    secrets=[modal.Secret.from_name("huggingface-secret")],
-    timeout=3600,
-)
-def merge_grpo(
-    run_name: str = "grpo-ministral3-8b-v2",
-    hub_model_id: str = "",
+def _execute_merge_grpo(
+    *,
+    run_name: str,
+    hub_model_id: str,
+    model_family: str = "ministral3",
+    streaming: bool = False,
 ) -> dict[str, str]:
-    """Merge Stage-2 Offline GRPO LoRA adapter into BF16 weights on CPU and push privately to HF."""
+    """Shared implementation for CPU Offline GRPO LoRA adapter merges and private HF upload."""
     import os
     import subprocess
     import sys
@@ -507,25 +633,27 @@ def merge_grpo(
     resolved_adapter = _resolve_adapter_dir(adapter_root)
 
     os.chdir("/workspace")
-    subprocess.run(
-        [
-            sys.executable,
-            "scripts/after_training/merge_peft_adapters.py",
-            "--adapter_dir",
-            str(resolved_adapter),
-            "--output_dir",
-            str(merged_dir),
-            "--dtype",
-            "bfloat16",
-        ],
-        check=True,
-    )
+    cmd = [
+        sys.executable,
+        "scripts/after_training/merge_peft_adapters.py",
+        "--adapter_dir",
+        str(resolved_adapter),
+        "--output_dir",
+        str(merged_dir),
+        "--dtype",
+        "bfloat16",
+    ]
+    if streaming:
+        cmd.append("--streaming")
+    subprocess.run(cmd, check=True)
 
     hub_id = hub_model_id.strip()
     if hub_id:
         from huggingface_hub import HfApi
 
-        (merged_dir / "README.md").write_text(_build_grpo_model_card(run_name, hub_id))
+        (merged_dir / "README.md").write_text(
+            _build_grpo_model_card(run_name, hub_id, model_family=model_family)
+        )
         api = HfApi(token=os.environ.get("HF_TOKEN"))
         api.create_repo(repo_id=hub_id, repo_type="model", private=True, exist_ok=True)
         api.upload_folder(
@@ -538,10 +666,56 @@ def merge_grpo(
     volume.commit()
     return {
         "run_name": run_name,
+        "model_family": model_family,
         "adapter_dir": str(resolved_adapter),
         "merged_dir": str(merged_dir),
         "hub_model_id": hub_id,
     }
+
+
+@app.function(
+    image=train_image,
+    cpu=8.0,
+    memory=49152,
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def merge_grpo(
+    run_name: str = "grpo-ministral3-8b-v2",
+    hub_model_id: str = "",
+    model_family: str = "ministral3",
+) -> dict[str, str]:
+    """Merge Stage-2 Offline GRPO LoRA adapter into BF16 weights on CPU and push privately to HF."""
+    return _execute_merge_grpo(
+        run_name=run_name,
+        hub_model_id=hub_model_id,
+        model_family=model_family,
+        streaming=False,
+    )
+
+
+@app.function(
+    image=train_image,
+    cpu=16.0,
+    memory=196608,
+    volumes={"/mnt/halo": volume},
+    secrets=[modal.Secret.from_name("huggingface-secret")],
+    timeout=3600,
+)
+def merge_grpo_30b(
+    run_name: str = "grpo-muse-glimmer-30b-v3",
+    hub_model_id: str = "",
+    model_family: str = "muse_glimmer",
+    streaming: bool = True,
+) -> dict[str, str]:
+    """High-RAM streaming CPU merge for 30B Stage-2 Offline GRPO adapters and private HF upload."""
+    return _execute_merge_grpo(
+        run_name=run_name,
+        hub_model_id=hub_model_id,
+        model_family=model_family,
+        streaming=streaming,
+    )
 
 
 @app.local_entrypoint()
@@ -552,25 +726,36 @@ def main(
     dataset_name: str = "stress_grpo_v2",
     run_name: str = "grpo-ministral3-8b-v2",
     hub_model_id: str = "Glisu/ministral3-8b-sovereign-ontology-grpo-v2",
+    model_family: str = "ministral3",
+    lora_r: int = 0,
     num_generations: int = 8,
     temperature: float = 0.7,
     lr: float = 2e-5,
     epochs: float = 3.0,
     kl_beta: float = 0.04,
+    max_prompt_length: int = 0,
+    skip_merge: bool = False,
 ) -> None:
     if mode not in {"sample", "train", "merge", "all"}:
         raise ValueError(f"Unsupported mode {mode!r}; expected sample|train|merge|all")
 
+    family = model_family.strip().lower()
+    use_h200 = family == "muse_glimmer"
+    effective_lora_r: int | None = lora_r if lora_r > 0 else None
+    effective_prompt_len: int | None = max_prompt_length if max_prompt_length > 0 else None
+
     if mode in {"sample", "all"}:
         episodes_text = Path(episodes).read_text()
-        manifest = sample_grpo_rollouts.remote(
+        sampler_fn = sample_grpo_rollouts_h200 if use_h200 else sample_grpo_rollouts
+        manifest = sampler_fn.remote(
             episodes_jsonl_text=episodes_text,
             base_model_subdir=base_model_subdir,
             dataset_name=dataset_name,
+            model_family=family,
             num_generations=num_generations,
             temperature=temperature,
         )
-        out_path = Path("out/grpo_v2_rollouts_manifest.json")
+        out_path = Path(f"out/{dataset_name}_manifest.json")
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(manifest, indent=2) + "\n")
         print("Rollout sampling manifest:")
@@ -581,15 +766,29 @@ def main(
             model_path=f"/mnt/halo/merged/{base_model_subdir}",
             dataset_path=f"/mnt/halo/datasets/{dataset_name}/rollouts.jsonl",
             output_dir=f"/mnt/halo/checkpoints/{run_name}",
+            model_family=family,
+            lora_r=effective_lora_r,
             lr=lr,
             epochs=epochs,
             kl_beta=kl_beta,
+            max_prompt_length=effective_prompt_len,
         )
         train_res = train_offline_grpo.remote(config_yaml=config_yaml, run_name=run_name)
         print("Offline GRPO training result:")
         print(json.dumps(train_res, indent=2))
 
-    if mode in {"merge", "all"}:
-        merge_res = merge_grpo.remote(run_name=run_name, hub_model_id=hub_model_id)
+    if mode == "merge" or (mode == "all" and not skip_merge):
+        if use_h200:
+            merge_res = merge_grpo_30b.remote(
+                run_name=run_name,
+                hub_model_id=hub_model_id,
+                model_family=family,
+            )
+        else:
+            merge_res = merge_grpo.remote(
+                run_name=run_name,
+                hub_model_id=hub_model_id,
+                model_family=family,
+            )
         print("Merge result:")
         print(json.dumps(merge_res, indent=2))
