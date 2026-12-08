@@ -646,6 +646,7 @@ def _execute_merge_grpo(
     if streaming:
         cmd.append("--streaming")
     subprocess.run(cmd, check=True)
+    volume.commit()
 
     hub_id = hub_model_id.strip()
     if hub_id:

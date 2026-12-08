@@ -195,6 +195,7 @@ def _merge_and_push_adapter(
     if streaming:
         cmd.append("--streaming")
     subprocess.run(cmd, check=True)
+    volume.commit()
 
     if hub_model_id.strip():
         from huggingface_hub import HfApi
