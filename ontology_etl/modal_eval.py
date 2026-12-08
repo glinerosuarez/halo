@@ -200,7 +200,7 @@ def _running_vllm_server(
     proc = subprocess.Popen(cmd, stdout=log_handle, stderr=subprocess.STDOUT)
     try:
         ready = False
-        deadline = time.monotonic() + 600.0
+        deadline = time.monotonic() + 1200.0
         while time.monotonic() < deadline:
             if proc.poll() is not None:
                 log_handle.flush()
