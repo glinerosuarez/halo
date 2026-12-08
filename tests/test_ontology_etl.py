@@ -1546,6 +1546,34 @@ def test_v3_dataset_gate1_and_zero_external_overlap(tmp_path) -> None:
     with pytest.raises(ValueError, match="Zero-leakage violation"):
         check_zero_external_overlap(["https://example.org/postmortem-1/"], ext_path)
 
+    from ontology_etl.v3_dataset import package_v3_sft_dataset
+
+    v1_dir = tmp_path / "v1"
+    sparse_dir = tmp_path / "sparse"
+    pkg_out = tmp_path / "pkg_out"
+    v1_dir.mkdir()
+    sparse_dir.mkdir()
+    real_admitted = tmp_path / "real_admitted.jsonl"
+    sample_row = {
+        "episode_id": "ep_1",
+        "scenario_context": "ctx",
+        "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}, {"role": "assistant", "content": "a"}],
+    }
+    (v1_dir / "train_sft.jsonl").write_text(_json.dumps(sample_row) + "\n")
+    (v1_dir / "val_sft.jsonl").write_text(_json.dumps(sample_row) + "\n")
+    (sparse_dir / "train_sft.jsonl").write_text(_json.dumps(sample_row) + "\n")
+    real_admitted.write_text("".join(_json.dumps({**sample_row, "episode_id": f"r_{i}", "source_urls": []}) + "\n" for i in range(6)))
+    pkg_manifest = package_v3_sft_dataset(
+        v1_dir=v1_dir,
+        sparse_dir=sparse_dir,
+        real_admitted_path=real_admitted,
+        out_dir=pkg_out,
+        hub_dataset_id="",
+    )
+    assert pkg_manifest["train_total"] >= 3
+    packaged_row = _json.loads((pkg_out / "train.jsonl").read_text().splitlines()[0])
+    assert all(list(m.keys()) == ["content", "role"] for m in packaged_row["messages"])
+
 
 def test_muse_glimmer_sft_config_and_vllm_serve_flags(monkeypatch) -> None:
     """Muse-Glimmer-30B SFT YAML, vLLM serve command flags, and None content handling must match Halo rules."""

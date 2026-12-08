@@ -625,7 +625,10 @@ def package_v3_sft_dataset(
             "episode_id": row["episode_id"],
             "split": split_name,
             "scenario_context": row.get("scenario_context", ""),
-            "messages": row["messages"],
+            "messages": [
+                {"content": str(msg["content"]), "role": str(msg["role"])}
+                for msg in row["messages"]
+            ],
         }
 
     train_rows = (
