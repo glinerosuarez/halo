@@ -93,7 +93,7 @@ def _running_vllm_server(
         while time.monotonic() < deadline:
             if proc.poll() is not None:
                 log_handle.flush()
-                tail = log_path.read_text()[-4000:]
+                tail = log_path.read_text()[-20000:]
                 raise RuntimeError(f"vllm serve exited early ({proc.returncode}):\n{tail}")
             try:
                 with urllib.request.urlopen("http://127.0.0.1:8000/v1/models", timeout=5) as resp:
@@ -104,7 +104,7 @@ def _running_vllm_server(
                 time.sleep(3.0)
         if not ready:
             log_handle.flush()
-            tail = log_path.read_text()[-4000:]
+            tail = log_path.read_text()[-20000:]
             raise TimeoutError(f"Timed out waiting for vllm serve:\n{tail}")
         print(f"[hf_jobs] vLLM ready! GPU: {_query_nvidia_smi()}", flush=True)
         yield
@@ -118,9 +118,14 @@ def _running_vllm_server(
 
 
 def _worker_merge_30b(adapter_dir: str, merged_dir: str, hub_model_id: str) -> None:
+    import shutil
+
     adapter_path = Path(adapter_dir)
-    out_path = Path(merged_dir)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
+    # Always merge onto local NVMe first to avoid FUSE rename/large-file quirks on buckets.
+    local_out = Path("/tmp/merged_30b_out")
+    if local_out.exists():
+        shutil.rmtree(local_out)
+    local_out.mkdir(parents=True, exist_ok=True)
     base_path = str(json.loads((adapter_path / "adapter_config.json").read_text()).get("base_model_name_or_path", ""))
 
     os.chdir("/workspace")
@@ -130,7 +135,7 @@ def _worker_merge_30b(adapter_dir: str, merged_dir: str, hub_model_id: str) -> N
         "--adapter_dir",
         str(adapter_path),
         "--output_dir",
-        str(out_path),
+        str(local_out),
         "--dtype",
         "bfloat16",
         "--streaming",
@@ -139,10 +144,68 @@ def _worker_merge_30b(adapter_dir: str, merged_dir: str, hub_model_id: str) -> N
         cmd.extend(["--base_revision", MUSE_GLIMMER_REVISION])
     print(f"[hf_jobs] Running streaming merge: {' '.join(cmd)}", flush=True)
     subprocess.run(cmd, check=True)
-    print(f"[hf_jobs] Merge complete -> {out_path}", flush=True)
+    shards = sorted(p.name for p in local_out.glob("*.safetensors"))
+    print(f"[hf_jobs] Merge complete -> {local_out} ({len(shards)} safetensors shards)", flush=True)
 
     if hub_model_id.strip():
-        _worker_upload_dir(str(out_path), hub_model_id.strip())
+        _worker_upload_dir(str(local_out), hub_model_id.strip())
+    elif merged_dir.strip():
+        out_path = Path(merged_dir)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(local_out, out_path, dirs_exist_ok=True)
+        print(f"[hf_jobs] Copied merged weights -> {out_path}", flush=True)
+
+
+def _worker_merge_stage2_30b(
+    base_hub_repo: str,
+    adapter_dir: str,
+    target_hub_repo: str,
+    replace_base_hub_repo: bool = False,
+) -> None:
+    import shutil
+    from huggingface_hub import HfApi, snapshot_download
+
+    token = os.environ.get("HF_TOKEN")
+    base_local = Path("/tmp/base_stage1_30b")
+    lora_local = Path("/tmp/stage2_lora")
+    merged_local = Path("/tmp/merged_stage2_30b")
+    for p in (base_local, lora_local, merged_local):
+        if p.exists():
+            shutil.rmtree(p)
+
+    print(f"[hf_jobs] Downloading Stage-1 base {base_hub_repo} -> {base_local}...", flush=True)
+    snapshot_download(repo_id=base_hub_repo, local_dir=str(base_local), token=token)
+
+    shutil.copytree(adapter_dir, lora_local)
+    cfg_path = lora_local / "adapter_config.json"
+    cfg = json.loads(cfg_path.read_text())
+    cfg["base_model_name_or_path"] = str(base_local)
+    cfg_path.write_text(json.dumps(cfg, indent=2) + "\n")
+
+    os.chdir("/workspace")
+    cmd = [
+        sys.executable,
+        "scripts/after_training/merge_peft_adapters.py",
+        "--adapter_dir",
+        str(lora_local),
+        "--output_dir",
+        str(merged_local),
+        "--dtype",
+        "bfloat16",
+        "--streaming",
+    ]
+    print(f"[hf_jobs] Merging Stage-2 30B adapter: {' '.join(cmd)}", flush=True)
+    subprocess.run(cmd, check=True)
+    shards = sorted(p.name for p in merged_local.glob("*.safetensors"))
+    print(f"[hf_jobs] Stage-2 merge complete ({len(shards)} safetensors shards).", flush=True)
+    if len(shards) < 10:
+        raise RuntimeError(f"Expected >=10 safetensors shards, found {len(shards)}")
+
+    if replace_base_hub_repo and base_hub_repo != target_hub_repo:
+        print(f"[hf_jobs] Freeing intermediate private repo {base_hub_repo} before upload...", flush=True)
+        HfApi(token=token).delete_repo(repo_id=base_hub_repo, repo_type="model")
+
+    _worker_upload_dir(str(merged_local), target_hub_repo)
 
 
 def _worker_upload_dir(source_dir: str, hub_model_id: str) -> None:
@@ -220,17 +283,40 @@ def _run_etl_eval(
     return summary
 
 
+def _stage_to_local_nvme(src: str, dst: str) -> str:
+    import shutil
+
+    if not src or not src.startswith("/mnt/halo/"):
+        return src
+    dst_path = Path(dst)
+    if dst_path.exists():
+        shutil.rmtree(dst_path)
+    print(f"[hf_jobs] Staging {src} -> {dst} (local NVMe)...", flush=True)
+    shutil.copytree(src, dst)
+    return dst
+
+
 def _worker_eval_30b_suite(model_path: str, lora_path: str, run_prefix: str) -> None:
-    from ontology_etl.eval_general import evaluate_general_suite, load_gsm8k_eval, load_mmlu_pro_eval
-    from ontology_etl.external_transfer import generate_external_predictions, load_external_episodes
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    from ontology_etl.eval_vllm import call_chat_completion
+    from ontology_etl.external_transfer import (
+        aggregate_external_deterministic,
+        load_external_episodes,
+        verify_external_prediction,
+    )
+    from ontology_etl.prompts import build_extraction_messages
+
+    local_model = _stage_to_local_nvme(model_path, "/tmp/staged_model")
+    local_lora = _stage_to_local_nvme(lora_path, "/tmp/staged_lora")
 
     served_model = run_prefix
     with _running_vllm_server(
-        model_path,
+        local_model,
         served_model,
         Path(f"/tmp/vllm_{run_prefix}.log"),
         model_family="muse_glimmer",
-        lora_path=lora_path,
+        lora_path=local_lora,
     ):
         # 1. stress_eval (40 x 3)
         _run_etl_eval(
@@ -248,16 +334,43 @@ def _worker_eval_30b_suite(model_path: str, lora_path: str, run_prefix: str) -> 
         ext_name = f"{run_prefix}-external"
         print(f"[hf_jobs] Running {ext_name}...", flush=True)
         ext_eps = load_external_episodes(Path("/mnt/halo/eval_data/external_episodes.jsonl"))
-        records, det_summary = generate_external_predictions(
-            ext_eps,
-            base_url="http://127.0.0.1:8000/v1",
-            api_key="",
-            model=served_model,
-            workers=8,
-            max_tokens=4096,
-            temperature=0.0,
-            seed=42,
-        )
+        records_by_id: dict[str, dict[str, Any]] = {}
+
+        def _eval_one_ext(ep: Any) -> dict[str, Any]:
+            msgs = build_extraction_messages(ep.org_chart, ep.artifacts)
+            try:
+                raw_text, pt, ct, lat = call_chat_completion(
+                    msgs,
+                    base_url="http://127.0.0.1:8000/v1",
+                    api_key="",
+                    model=served_model,
+                    max_tokens=4096,
+                    temperature=0.0,
+                    seed=42,
+                )
+                err = None
+            except Exception as exc:
+                raw_text, pt, ct, lat, err = "", 0, 0, 0.0, str(exc)
+            ver = verify_external_prediction(raw_text, ep)
+            if err:
+                ver["api_error"] = err
+            return {
+                "episode_id": ep.episode_id,
+                "source": ep.source,
+                "run_name": ext_name,
+                "model": served_model,
+                "raw_output": raw_text,
+                "prompt_tokens": pt,
+                "completion_tokens": ct,
+                "latency_s": lat,
+                "verification": ver,
+            }
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for fut in as_completed([pool.submit(_eval_one_ext, ep) for ep in ext_eps]):
+                rec = fut.result()
+                records_by_id[rec["episode_id"]] = rec
+        ordered = [records_by_id[ep.episode_id] for ep in ext_eps]
         det_summary = {
             "run_name": ext_name,
             "model_family": "muse_glimmer",
@@ -265,11 +378,11 @@ def _worker_eval_30b_suite(model_path: str, lora_path: str, run_prefix: str) -> 
             "model_source": model_path,
             "lora_path": lora_path,
             "gpu_after_eval": _query_nvidia_smi(),
-            **det_summary,
+            **aggregate_external_deterministic(ordered),
         }
         ext_out = Path(f"/mnt/halo/evals/{ext_name}")
         ext_out.mkdir(parents=True, exist_ok=True)
-        (ext_out / f"preds_{ext_name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+        (ext_out / f"preds_{ext_name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ordered))
         (ext_out / f"det_{ext_name}.json").write_text(json.dumps(det_summary, indent=2) + "\n")
         print(f"[hf_jobs] Saved {ext_out}", flush=True)
 
@@ -287,10 +400,12 @@ def _worker_eval_30b_suite(model_path: str, lora_path: str, run_prefix: str) -> 
 
         # 4. general retention (GSM8K=100, MMLU-Pro=140, seed 42)
         gen_name = f"{run_prefix}-general"
-        print(f"[hf_jobs] Running {gen_name}...", flush=True)
-        gsm_rows = load_gsm8k_eval(limit=100)
-        mmlu_rows = load_mmlu_pro_eval(per_category=10)
-        gen_summary, gsm_recs, mmlu_recs = evaluate_general_suite(
+        print(f"[hf_jobs] Installing datasets and running {gen_name}...", flush=True)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "datasets"], check=True)
+        from ontology_etl.eval_general import evaluate_general_benchmarks, load_hf_general_slices
+
+        gsm_rows, mmlu_rows = load_hf_general_slices(gsm8k_limit=100, mmlu_per_category=10)
+        gen_summary, gsm_recs, mmlu_recs = evaluate_general_benchmarks(
             base_url="http://127.0.0.1:8000/v1",
             api_key="",
             model=served_model,
@@ -348,11 +463,13 @@ def main() -> None:
     parser.add_argument(
         "--worker",
         required=True,
-        choices=["merge_30b", "upload_dir", "eval_30b_suite", "bench_l40s_fp8"],
+        choices=["merge_30b", "merge_stage2_30b", "upload_dir", "eval_30b_suite", "bench_l40s_fp8"],
     )
     parser.add_argument("--adapter-dir", default="")
     parser.add_argument("--merged-dir", default="")
     parser.add_argument("--source-dir", default="")
+    parser.add_argument("--base-hub-repo", default="")
+    parser.add_argument("--replace-base-hub-repo", action="store_true")
     parser.add_argument("--hub-model-id", default="")
     parser.add_argument("--model-path", default="")
     parser.add_argument("--lora-path", default="")
@@ -362,6 +479,13 @@ def main() -> None:
 
     if args.worker == "merge_30b":
         _worker_merge_30b(args.adapter_dir, args.merged_dir, args.hub_model_id)
+    elif args.worker == "merge_stage2_30b":
+        _worker_merge_stage2_30b(
+            args.base_hub_repo,
+            args.adapter_dir,
+            args.hub_model_id,
+            replace_base_hub_repo=args.replace_base_hub_repo,
+        )
     elif args.worker == "upload_dir":
         _worker_upload_dir(args.source_dir, args.hub_model_id)
     elif args.worker == "eval_30b_suite":

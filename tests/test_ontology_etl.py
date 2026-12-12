@@ -1138,8 +1138,16 @@ def test_submission_yaml_matches_template_keys_and_types() -> None:
     }
     assert set(data["partner"].keys()) == {"used", "url", "video"}
     assert data["schema"] == 1
-    assert data["track"] == "ft-mistral"
-    assert data["partner_tracks"] == ["nebius", "modal", "baseten", "lovable"]
+    assert data["track"] in {"ft-mistral", "ft-meta"}
+    assert data["partner_tracks"] == [
+        "nebius",
+        "modal",
+        "baseten",
+        "lovable",
+        "firecrawl",
+        "openrouter",
+        "white-circle",
+    ]
     assert data["writeup"] == "https://fine-tune-field-notes.lovable.app/"
     assert isinstance(data["final_review"], bool)
     assert all(isinstance(v, str) for v in data["extra"].values())

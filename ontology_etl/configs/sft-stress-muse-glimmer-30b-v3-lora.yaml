@@ -1,0 +1,41 @@
+# Stage-2 Stress-SFT v3 (Muse-Glimmer-30B, lr=2e-5, r=64) on top of merged Stage-1 SFT v3
+model_name_or_path: /mnt/halo/merged/sft-muse-glimmer-30b-v3
+use_liger_kernel: false
+
+dataset:
+  - data/v3_stress_sft/train.jsonl
+test_size: 0.1
+conversation_field: messages
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true
+assistant_message_template: "<|start|>assistant"
+
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules: ".*language_model\\.layers\\.\\d+\\.(self_attn\\.(original_attention\\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\\.(gate_proj|up_proj|down_proj))"
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 3.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 2.0e-05
+weight_decay: 0.01
+lr_scheduler_type: cosine
+warmup_steps: 10
+max_length: 8192
+packing: false
+
+output_dir: /mnt/halo/checkpoints/stress-sft-muse-glimmer-30b-v3
+eval_strategy: epoch
+save_strategy: epoch
+save_total_limit: 2
+save_only_model: true
+logging_steps: 5
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 4
+seed: 42
