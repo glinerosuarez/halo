@@ -32,6 +32,7 @@ Built a two-stage post-trained **30B Sovereign Ontology ETL Worker** (`stress-sf
 
 ```bash
 halo launch sft ontology_etl/configs/sft-muse-glimmer-30b-ontology-lora.yaml -n 1 -- --report_to=none
+python scripts/after_training/merge_peft_adapters.py --adapter_dir /outputs/checkpoints/sft-muse-glimmer-30b-v3/checkpoint-249 --output_dir /mnt/halo/merged/sft-muse-glimmer-30b-v3 --dtype bfloat16 --streaming --base_revision 1297fd7dfeac4598948a5d15886968435c81c2b7
 halo launch sft ontology_etl/configs/sft-stress-muse-glimmer-30b-v3-lora.yaml -n 1 -- --report_to=none
 ```
 

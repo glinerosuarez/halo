@@ -33,7 +33,7 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 # 2. How we run it                                                                              (every track)
 # ------------------------------------------------------------------------------------------------------------
 run:
-  command: "halo launch sft ontology_etl/configs/sft-muse-glimmer-30b-ontology-lora.yaml -n 1 -- --report_to=none && halo launch sft ontology_etl/configs/sft-stress-muse-glimmer-30b-v3-lora.yaml -n 1 -- --report_to=none"
+  command: "halo launch sft ontology_etl/configs/sft-muse-glimmer-30b-ontology-lora.yaml -n 1 -- --report_to=none && python scripts/after_training/merge_peft_adapters.py --adapter_dir /outputs/checkpoints/sft-muse-glimmer-30b-v3/checkpoint-249 --output_dir /mnt/halo/merged/sft-muse-glimmer-30b-v3 --dtype bfloat16 --streaming --base_revision 1297fd7dfeac4598948a5d15886968435c81c2b7 && halo launch sft ontology_etl/configs/sft-stress-muse-glimmer-30b-v3-lora.yaml -n 1 -- --report_to=none"
   config: "ontology_etl/configs/sft-stress-muse-glimmer-30b-v3-lora.yaml"
   gpus: 1
   hardware: "B200"
@@ -88,7 +88,7 @@ optimization:
 finetune:
   checkpoint: "https://huggingface.co/Glisu/muse-glimmer-30b-sovereign-ontology-stress-sft-v3"
   recipe: "ontology_etl/configs/sft-stress-muse-glimmer-30b-v3-lora.yaml"
-  command: "halo launch sft ontology_etl/configs/sft-muse-glimmer-30b-ontology-lora.yaml -n 1 -- --report_to=none && halo launch sft ontology_etl/configs/sft-stress-muse-glimmer-30b-v3-lora.yaml -n 1 -- --report_to=none"
+  command: "halo launch sft ontology_etl/configs/sft-muse-glimmer-30b-ontology-lora.yaml -n 1 -- --report_to=none && python scripts/after_training/merge_peft_adapters.py --adapter_dir /outputs/checkpoints/sft-muse-glimmer-30b-v3/checkpoint-249 --output_dir /mnt/halo/merged/sft-muse-glimmer-30b-v3 --dtype bfloat16 --streaming --base_revision 1297fd7dfeac4598948a5d15886968435c81c2b7 && halo launch sft ontology_etl/configs/sft-stress-muse-glimmer-30b-v3-lora.yaml -n 1 -- --report_to=none"
   dataset: "https://huggingface.co/datasets/Glisu/sovereign-ontology-etl-v3"
   dataset_code: "ontology_etl/v3_dataset.py"
   generated_with:

@@ -1,7 +1,8 @@
 # Stage-2 Halo Offline GRPO v3 (Ministral-3-8B, kl_beta=0.08) on top of merged SFT v3.
-# Reproduce rollouts from Glisu/sovereign-ontology-etl-v3 (artifacts/stress_train_episodes.jsonl):
-#   hf download Glisu/sovereign-ontology-etl-v3 artifacts/stress_train_episodes.jsonl --repo-type dataset --local-dir data/v2_stress_train
-#   modal run ontology_etl/modal_grpo.py --mode sample --base-model-subdir sft-ministral3-8b-v3 --dataset-name stress_grpo_v3_8b --episodes data/v2_stress_train/artifacts/stress_train_episodes.jsonl
+# Download the exact 47 non-degenerate rollout groups directly from Hugging Face Hub:
+#   hf download Glisu/sovereign-ontology-etl-v3 artifacts/stress_grpo_v3_8b_rollouts.jsonl --repo-type dataset --local-dir .
+#   mkdir -p /mnt/halo/datasets/stress_grpo_v3_8b && cp artifacts/stress_grpo_v3_8b_rollouts.jsonl /mnt/halo/datasets/stress_grpo_v3_8b/rollouts.jsonl
+# Or re-sample fresh rollouts from artifacts/stress_train_episodes.jsonl via ontology_etl/modal_grpo.py --mode sample.
 model_name_or_path: Glisu/ministral3-8b-sovereign-ontology-sft-v3
 use_liger_kernel: false
 
