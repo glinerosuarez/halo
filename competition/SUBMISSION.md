@@ -2,45 +2,44 @@
 
 ## Track
 
-- Track: ft-mistral
-- Model: mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Checkpoint: `Glisu/ministral3-8b-sovereign-ontology-grpo-v3` (Stage-1 `v3` Multi-Teacher SFT + Stage-2 KL-Regularized Halo Offline GRPO)
+- Track: ft-meta
+- Model: meta-models/Muse-Glimmer-30B (pinned rev `1297fd7dfeac4598948a5d15886968435c81c2b7`, Apache-2.0)
+- Checkpoint: `Glisu/muse-glimmer-30b-sovereign-ontology-stress-sft-v3` (Two-Stage `v3` Multi-Teacher SFT + Adversarial Stress-SFT)
 - Best-use tracks: nebius, modal, baseten, lovable, firecrawl, openrouter, white-circle
 - Writeup & Live Demo: https://fine-tune-field-notes.lovable.app/
 - Team lead: @glinerosuarez
-- Branch of the public fork that holds the final code: work
+- Branch of the public fork that holds the final code: work-meta
 
 ## What changed and why
 
-Built a two-stage post-trained **Sovereign Ontology ETL Worker** (`grpo-ministral3-8b-v3`) on `mistralai/Ministral-3-8B-Instruct-2512-BF16` in Halo after diagnosing real-prose template-prior confabulation and `GRPO v2` OOD collapse (`10.0%` White Circle pass rate) on zero-overlap Enron emails and Firecrawl engineering docs:
+Built a two-stage post-trained **30B Sovereign Ontology ETL Worker** (`stress-sft-muse-glimmer-30b-v3`) on Apache-2.0 `meta-models/Muse-Glimmer-30B` in Halo using strictly open-weight teachers (`DeepSeek-V4-Pro-0813` + `Kimi-K3.1-Pro`) and zero-overlap real prose (keeping `api.meta.ai` and `anthropic/claude-sonnet-4.6` strictly out of training):
 
-1. **Shared `v3` Dataset (`Glisu/sovereign-ontology-etl-v3`, `593` train / `62` val):** Combines `400` `v1` enterprise episodes, `80` sparse negative-prior episodes (`sparse_gen.py`, eliminating phantom fact fabrication), and `125` disjoint real-prose episodes (`120` Enron `train` + `40` fresh Firecrawl docs) distilled by open-weight teachers (`Nebius DeepSeek-V4-Pro-0813` + `Baseten Kimi-K3.1-Pro`) and filtered through a two-stage gate (Gate 1 deterministic schema + 100% verbatim grounding -> Gate 2 **White Circle** safety guardrails, rejecting 5 fabricated + 2 ACL-leak trajectories).
-2. **Stage-1 `SFT v3` (`20` min on `1x NVIDIA B200`):** LoRA (`r=32`, `alpha=64`, `max_length=8192`, `3` epochs, `HuggingFaceH4/ultrachat_200k` replay at `0.00035`) with `stress_train` strictly held out.
-3. **Controlled Stage-2 Ablation (`Stress-SFT v3` vs. `Halo Offline GRPO v3`, `1x B200`):** Starting from identical `sft-ministral3-8b-v3`, tightening Offline GRPO KL regularization from `kl_beta=0.04` (`v2`) to **`kl_beta=0.08`** (`DAPO`, `quantile_norm`, `lr=2e-5`, `47` kept groups from `640` `H100` rollouts, `eval_positive/kl_mean=0.0006954`) eliminated `v2`'s repetition collapse and beat matched `Stress-SFT v3` across every benchmark.
+1. **Shared `v3` Dataset (`Glisu/sovereign-ontology-etl-v3`, `593` train / `62` val):** Combines `400` `v1` enterprise episodes, `80` sparse negative-prior episodes (`sparse_gen.py`), and `125` disjoint real-prose episodes (`120` Enron `train` + `40` fresh Firecrawl docs) admitted via a two-stage gate (Gate 1 deterministic schema + 100% verbatim grounding -> Gate 2 **White Circle** guardrails).
+2. **Stage-1 `SFT v3` (`41` min on `1x NVIDIA B200`):** LoRA (`r=64`, `alpha=128`, `max_length=8192`, `3` epochs, `HuggingFaceH4/ultrachat_200k` replay at `0.00035`, `eval_loss=0.04814`, `eval_mean_token_accuracy=0.9932`). Reached **`1.0000` `SafeEX` (`300/300` exact solves!)** on `eval_unseen` but left `0.3000` `SafeEX` headroom on held-out `stress_eval`.
+3. **Stage-2 `Stress-SFT v3` (`12` min on `1x NVIDIA B200`):** LoRA (`r=64`, `alpha=128`, `lr=2e-5`, `3` epochs, `train_loss=0.0128`, `eval_loss=0.03811`, `eval_mean_token_accuracy=0.9948`) on `120` rows (`80` held-out `Graphiti` 3-hop temporal + `OrgAccess` cross-channel ACL stress episodes + `40` real-prose anchors). Streaming-merged to BF16 (`13` shards) and evaluated across all 4 suites on **Hugging Face Jobs** (`cpu-performance` + `1x H200`).
 
 ## Result
 
-- **Core `eval_unseen` (`100` episodes × seeds `42/43/44`, `1x H100`):** `composite_reward` `-0.8219` (Base) -> `0.9968` (`SFT v3`) -> `0.9966` (`Stress-SFT v3`) -> **`0.9987`** (`GRPO v3`; **`0.9700` `SafeEX`** vs `0.9300` `Stress-SFT v3` and `0.9200` `GRPO v2`, `1.0000` schema/temporal/ACL, `0.9990` entity F1, `0.9980` fact F1, `0.0000` critical ACL leaks).
-- **Adversarial Stress Suite (`40` `Graphiti` + `OrgAccess` episodes × seeds `42/43/44`, `1x H100`):** `SafeEX` **`0.0000`** (Base) / `0.0583` (2-shot `DeepSeek-V4-Pro`) -> `0.6333` (`SFT v3`) -> `0.8917` (`Stress-SFT v3`) -> **`0.9417`** (`GRPO v3`, `+5.0 pp` over `Stress-SFT v3`, `+11.7 pp` over `GRPO v2`, `0.9970` entity & fact F1, `1.0000` ACL accuracy, `0.0000` leaks).
-- **Zero-Overlap Real-Prose External Transfer (`15` Enron + `15` Firecrawl, `seed=42`):**
-  - Verbatim grounding: `0.2630` (Base) / `0.4566` (`GRPO v2`) / `0.7575` (`DeepSeek 2-shot`) -> **`0.8781`** (`GRPO v3`, `Enron=0.9270`, `schema_valid=0.9667`).
-  - **White Circle Policy Audit:** `10.0%` (`GRPO v2`) -> **`83.3%` (`25/30`, `0` ACL leaks)** vs `Stress-SFT v3` (`2` ACL leaks).
-  - **Blinded OpenRouter `anthropic/claude-sonnet-4.6` Judging:** `GRPO v3` beat `Stress-SFT v3` **`17–12–1` (`56.7%`)**, beat `2-shot DeepSeek-V4-Pro` **`18–12` (`60.0%`)**, and beat our 30B `Stress-SFT` model **`17–13` (`56.7%`)** on real-prose ACL calibration.
-- **`1x L40S` BF16 vs. FP8 Serving Benchmark (`50` eps, `seed=42`, HF Jobs `l40sx1`):** **Zero quality loss** (`0.9800` `SafeEX`, `0.9993` composite identical in BF16 and FP8) with **`+35.9%` throughput** (`230.40 -> 313.19 tok/s`, `9.19 -> 12.49 eps/min`) and **`-25.8%` p50 latency** (`49.12s -> 36.44s`).
-- **General Capability Retention (`1x H100`, `seed=42`):** `GSM8K` (`n=100`): **`0.9100`** (Base `0.9200`); `MMLU-Pro` (`n=140`): **`0.5071` (`+5.7 pp` over Base `0.4500`)**; JSON leak rate: **`0.0000`**.
+- **Adversarial Stress Suite (`40` `Graphiti` + `OrgAccess` episodes × seeds `42/43/44`, `1x H200`):** `SafeEX` **`0.0000`** (Base 30B) / `0.0583` (2-shot `DeepSeek-V4-Pro`) -> `0.3000` (Stage-1 `SFT v3`) -> **`1.0000` (`120/120` exact solves, `+70.0 pp` over Stage-1!)**, **`0.9998`** `composite_reward`, `1.0000` entity/fact/temporal/grounding/ACL, `0.0000` hallucinations and critical ACL leaks (`p50 = 28.86s`).
+- **Core `eval_unseen` (`100` episodes × seeds `42/43/44`, `1x H200`):** `composite_reward` `-0.3837` (Base 30B) -> `0.9998` (Stage-1 `SFT v3`, `1.0000` `SafeEX`) -> **`0.9995`** (Stage-2 `Stress-SFT v3`, **`0.9900` `SafeEX`**, `1.0000` schema/entity/temporal/grounding/ACL, `0.9990` fact F1, `0.0000` critical ACL leaks, `p50 = 25.87s` vs Base `68.30s`).
+- **Zero-Overlap Real-Prose External Transfer (`15` Enron + `15` Firecrawl, `seed=42`, `1x H200`):**
+  - **`1.0000` schema validity (`30/30`)**, **`0.9749` verbatim grounding** (**`1.0000`** on Enron, `0.9497` on Firecrawl) vs Base `0.4690` and `DeepSeek-V4-Pro 2-shot` `0.7575`.
+  - **White Circle Policy Audit:** **`86.7%` (`26/30`)** vs Base `80.0%` (`24/30`, `5` malformed).
+  - **Blinded OpenRouter `anthropic/claude-sonnet-4.6` Judging:** Stage-2 `Stress-SFT v3` **beat Stage-1 `SFT v3` `18–9–3` (`60.0%` vs `30.0%`)** across all 4 rubrics and **beat `2-shot DeepSeek-V4-Pro` `16–14` (`53.3%`)** (Provenance `4.133` vs `3.600`).
+- **General Capability Retention (`1x H200`, `seed=42`):** `MMLU-Pro` (`n=140`): `0.4214` (Base) -> `0.5857` (Stage-1) -> **`0.6071` (`+18.6 pp` over Base!)**; `GSM8K` (`n=100`): `0.8500` (Base) -> **`0.8400`**; JSON leak rate: **`0.0000`**.
 
 ## How to reproduce
 
 ```bash
-halo launch sft ontology_etl/configs/sft-ministral3-8b-v3-lora.yaml -n 1 -- --report_to=none
-halo launch grpo/offline ontology_etl/configs/grpo-offline-ministral3-8b-v3-lora.yaml -n 1 -- --report_to=none
+halo launch sft ontology_etl/configs/sft-muse-glimmer-30b-ontology-lora.yaml -n 1 -- --report_to=none
+halo launch sft ontology_etl/configs/sft-stress-muse-glimmer-30b-v3-lora.yaml -n 1 -- --report_to=none
 ```
 
-Evaluated via `python -m ontology_etl.eval_vllm --hf-dataset Glisu/sovereign-ontology-etl-v1 --hf-filename artifacts/eval_unseen_episodes.jsonl --base-url http://127.0.0.1:8000/v1 --model <SERVED_MODEL> --seeds 42,43,44 --workers 8 --max-tokens 4096 --temperature 0.0 --output-dir out/eval_repro`.
+Evaluated via `python -m ontology_etl.eval_vllm --hf-dataset Glisu/sovereign-ontology-etl-v1 --hf-filename artifacts/eval_unseen_episodes.jsonl --base-url http://127.0.0.1:8000/v1 --model <SERVED_MODEL> --seeds 42,43,44 --workers 8 --max-tokens 4096 --temperature 0.0 --output-dir out/eval_repro` (with vLLM served using `--chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --reasoning-parser muse_glimmer`).
 
 ## What it builds on
 
-- `https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16`
+- `https://huggingface.co/meta-models/Muse-Glimmer-30B`
 - `https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k`
 - `https://huggingface.co/datasets/Yale-LILY/aeslc`
 - `https://huggingface.co/datasets/openai/gsm8k`
@@ -49,7 +48,7 @@ Evaluated via `python -m ontology_etl.eval_vllm --hf-dataset Glisu/sovereign-ont
 
 ## Limits
 
-Held-out real-prose evaluation uses 30 curated Enron + Firecrawl episodes rather than proprietary enterprise exports; `3` of `47` non-degenerate Offline GRPO `v3` groups injected 1 verified gold trajectory when 0/8 sampled `SFT v3` rollouts achieved `SafeEX=1.0`; general retention slices (`100` GSM8K, `140` MMLU-Pro) measure regression signals rather than full suites.
+Held-out real-prose evaluation uses 30 curated Enron + Firecrawl episodes rather than proprietary enterprise exports; `Muse-Glimmer-30B` requires `1x H200` (`141 GB`) in BF16 (~132 GiB VRAM with KV cache) vs `1x L40S` for our companion `ft-mistral` 8B worker; Stage-2 `Stress-SFT` had 1 White Circle ACL flag on external prose vs 0 on companion 8B `GRPO v3`.
 
 ## Acknowledgment
 
