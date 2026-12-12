@@ -35,7 +35,7 @@ halo launch sft ontology_etl/configs/sft-muse-glimmer-30b-ontology-lora.yaml -n 
 halo launch sft ontology_etl/configs/sft-stress-muse-glimmer-30b-v3-lora.yaml -n 1 -- --report_to=none
 ```
 
-Evaluated via `python -m ontology_etl.eval_vllm --hf-dataset Glisu/sovereign-ontology-etl-v1 --hf-filename artifacts/eval_unseen_episodes.jsonl --base-url http://127.0.0.1:8000/v1 --model <SERVED_MODEL> --seeds 42,43,44 --workers 8 --max-tokens 4096 --temperature 0.0 --output-dir out/eval_repro` (with vLLM served using `--chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --reasoning-parser muse_glimmer`).
+Evaluated via `python -m ontology_etl.eval_vllm --hf-dataset Glisu/sovereign-ontology-etl-v3 --hf-filename artifacts/eval_unseen_episodes.jsonl --base-url http://127.0.0.1:8000/v1 --model <SERVED_MODEL> --seeds 42,43,44 --workers 8 --max-tokens 4096 --temperature 0.0 --output-dir out/eval_repro` (and `artifacts/stress_eval_episodes.jsonl` for the 40-episode adversarial stress suite; with vLLM served using `--chat-template jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja --reasoning-parser muse_glimmer`).
 
 ## What it builds on
 

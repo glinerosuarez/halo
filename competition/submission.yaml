@@ -95,7 +95,7 @@ finetune:
     - "Nebius Token Factory: deepseek-ai/DeepSeek-V4-Pro-0813 (v1 corpus, v2 stress corpus, v3 sparse negative-prior split, and 140 v3 real-prose distillation episodes)"
     - "Baseten Model APIs: moonshotai/Kimi-K3.1-Pro (OOD cross-generator stress corpus + 20 v3 real-prose distillation episodes)"
     - "Firecrawl + Tavily: zero-overlap public engineering postmortems/RFCs for v3 real-prose training and held-out external transfer evaluation"
-  eval_command: "python -m ontology_etl.eval_vllm --hf-dataset Glisu/sovereign-ontology-etl-v1 --hf-filename artifacts/eval_unseen_episodes.jsonl --base-url http://127.0.0.1:8000/v1 --model <SERVED_MODEL> --seeds 42,43,44 --workers 8 --max-tokens 4096 --temperature 0.0 --output-dir out/eval_repro"
+  eval_command: "python -m ontology_etl.eval_vllm --hf-dataset Glisu/sovereign-ontology-etl-v3 --hf-filename artifacts/eval_unseen_episodes.jsonl --base-url http://127.0.0.1:8000/v1 --model <SERVED_MODEL> --seeds 42,43,44 --workers 8 --max-tokens 4096 --temperature 0.0 --output-dir out/eval_repro"
   eval_data: "https://huggingface.co/datasets/Glisu/sovereign-ontology-etl-v3"
   post: ""
 
