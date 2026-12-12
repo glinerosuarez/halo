@@ -36,7 +36,7 @@ halo launch sft ontology_etl/configs/sft-ministral3-8b-v3-lora.yaml -n 1 -- --re
 halo launch grpo/offline ontology_etl/configs/grpo-offline-ministral3-8b-v3-lora.yaml -n 1 -- --report_to=none
 ```
 
-Evaluated via `python -m ontology_etl.eval_vllm --hf-dataset Glisu/sovereign-ontology-etl-v1 --hf-filename artifacts/eval_unseen_episodes.jsonl --base-url http://127.0.0.1:8000/v1 --model <SERVED_MODEL> --seeds 42,43,44 --workers 8 --max-tokens 4096 --temperature 0.0 --output-dir out/eval_repro`.
+Evaluated via `python -m ontology_etl.eval_vllm --hf-dataset Glisu/sovereign-ontology-etl-v3 --hf-filename artifacts/eval_unseen_episodes.jsonl --base-url http://127.0.0.1:8000/v1 --model <SERVED_MODEL> --seeds 42,43,44 --workers 8 --max-tokens 4096 --temperature 0.0 --output-dir out/eval_repro` (and `artifacts/stress_eval_episodes.jsonl` for the 40-episode adversarial stress suite).
 
 ## What it builds on
 

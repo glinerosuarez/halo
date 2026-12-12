@@ -1,4 +1,8 @@
-# Stage-2 Stress-SFT v3 (Muse-Glimmer-30B, lr=2e-5, r=64) on top of merged Stage-1 SFT v3
+# Stage-2 Stress-SFT v3 (Muse-Glimmer-30B, lr=2e-5, r=64) on top of merged Stage-1 SFT v3.
+# Download Stage-2 dataset from Glisu/sovereign-ontology-etl-v3 before launching:
+#   hf download Glisu/sovereign-ontology-etl-v3 artifacts/v3_stress_sft_train.jsonl --repo-type dataset --local-dir .
+#   mv artifacts/v3_stress_sft_train.jsonl data/v3_stress_sft/train.jsonl
+# Set model_name_or_path to your merged Stage-1 sft-muse-glimmer-30b-v3 checkpoint directory.
 model_name_or_path: /mnt/halo/merged/sft-muse-glimmer-30b-v3
 use_liger_kernel: false
 
