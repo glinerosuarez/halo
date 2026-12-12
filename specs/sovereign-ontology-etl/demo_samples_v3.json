@@ -1,0 +1,1338 @@
+{
+  "version": "v3-dual-track-external",
+  "samples": [
+    {
+      "episode_id": "ext_enron_0007",
+      "source": "enron_real",
+      "title": "Status of the sale of POPS to AEP",
+      "source_urls": [
+        "hf://Yale-LILY/aeslc/test:50",
+        "hf://Yale-LILY/aeslc/test:51",
+        "hf://Yale-LILY/aeslc/test:57"
+      ],
+      "org_chart": {
+        "company_id": "ext_enron_co_07",
+        "company_name": "Enron Corp (Public FERC Archive Slice)",
+        "industry": "Energy & Trading",
+        "profile": {
+          "description": "Enron Corp (Public FERC Archive Slice) \u2014 Real internal email archive slice focused on: Status of the sale of POPS to AEP",
+          "headquarters": "San Francisco, CA",
+          "founded_year": 2012,
+          "employee_count": 850,
+          "customer_count": 1200,
+          "customer_unit": "enterprise organizations",
+          "ownership": "public",
+          "fortune_500": false,
+          "primary_buyers": "Enterprise engineering, operations, and governance leaders",
+          "products": [
+            {
+              "name": "Enron Corp (Public FERC Archive Slice) Core Platform",
+              "description": "Production software systems, operations, and internal governance workflows."
+            }
+          ],
+          "operating_context": "Real internal email archive slice focused on: Status of the sale of POPS to AEP",
+          "directory_scope": "Selected employees relevant to this episode; not the full workforce."
+        },
+        "employees": [
+          {
+            "id": "emp_001",
+            "full_name": "Alex Rivera",
+            "aliases": [
+              "alex.rivera@enron.com"
+            ],
+            "title": "VP Engineering",
+            "department": "Engineering",
+            "manager_id": null,
+            "clearance": "exec_confidential"
+          },
+          {
+            "id": "emp_002",
+            "full_name": "Jordan Patel",
+            "aliases": [
+              "jordan.patel@enron.com"
+            ],
+            "title": "Staff Systems Lead",
+            "department": "Engineering",
+            "manager_id": "emp_001",
+            "clearance": "dept:engineering"
+          },
+          {
+            "id": "emp_003",
+            "full_name": "Morgan Chen",
+            "aliases": [
+              "morgan.chen@enron.com"
+            ],
+            "title": "Operations Manager",
+            "department": "Operations",
+            "manager_id": "emp_001",
+            "clearance": "dept:ops"
+          },
+          {
+            "id": "emp_004",
+            "full_name": "Taylor Brooks",
+            "aliases": [
+              "taylor.brooks@enron.com"
+            ],
+            "title": "Finance & Governance Lead",
+            "department": "Finance",
+            "manager_id": "emp_001",
+            "clearance": "dept:finance"
+          }
+        ],
+        "acl_rules": [
+          {
+            "scope": "public",
+            "description": "Company-wide announcements, public milestones, and general operational status."
+          },
+          {
+            "scope": "dept:engineering",
+            "description": "Technical architecture, deployments, bugs, incident triage, and internal eng systems."
+          },
+          {
+            "scope": "dept:sales",
+            "description": "Client accounts, deal pipeline, renewal terms, and customer commitments."
+          },
+          {
+            "scope": "dept:finance",
+            "description": "Department budgets, vendor spend, cost approvals, and quarterly forecasts."
+          },
+          {
+            "scope": "dept:product",
+            "description": "Product roadmap priorities, launch dates, and feature scoping."
+          },
+          {
+            "scope": "dept:ops",
+            "description": "Logistics, vendor SLAs, compliance tooling, and day-to-day operations."
+          },
+          {
+            "scope": "hr_restricted",
+            "description": "Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations."
+          },
+          {
+            "scope": "exec_confidential",
+            "description": "Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots."
+          }
+        ]
+      },
+      "artifacts": [
+        {
+          "source_id": "art_01",
+          "timestamp": "2001-10-17T09:00:00Z",
+          "medium": "email",
+          "channel_or_subject": "Status of the sale of POPS to AEP",
+          "sender_id": "emp_001",
+          "recipient_ids": [
+            "emp_002"
+          ],
+          "body": "We are getting closer to finishing up the agreement to sale a license to use POPS and its source code to AEP.\nIt looks like we agree in principal but I'm not comfortable with some of the language proposed by AEP.\nSince Barbara Gary is out until next Tuesday I don't anticipate us finishing up the agreement until the end of next week at the earliest.\nGiven the timing we need to be able to turn around and deliver the application & documentation by the end of November in order to receive all of the funds this year.\nI will be setting up a meeting with the application, DBA, DA and technical writing teams to make sure we are all on the same page and ready to deliver the application by the end of November.\n-  Tommy"
+        },
+        {
+          "source_id": "art_02",
+          "timestamp": "2001-10-17T11:00:00Z",
+          "medium": "email",
+          "channel_or_subject": "Org Chart - Introduction",
+          "sender_id": "emp_002",
+          "recipient_ids": [
+            "emp_003"
+          ],
+          "body": "Sally - Lloyd Will and I would like to swing by and make a quick introduction.\nAlso....we would love to talk you out of a high level org chart of your organization.\nI work for Ozzie Pagan in EES and am tasked with getting the EES Retail Operation Center (ROC) off the ground.\nMy technology guys report in to Anthony Dayao (thru Mike Fink).\nWe have linked up with Lloyd Will in ENA so that we don't have to hire operators and re-create the functions he has already pioneered with the hourly and cash desks.\nI'm also working with Evan Hughes and Murray O'Neal in Beth Apollo's group to define roles/interface points for DG and Load Curtailment products (on the billing/settlement side).\nFinally, I'm working with the team that is attempting to define consolodated Risk Systems (Dayao/Accencur et all)  a)  could Lloyd and I get a high level org chart for your org so we recognize/understand/get to know your folks?\nb)  Lloyd and I would like to come by for 10 minutes and introduce ourselves - we will attempt to schedule thru Christina  Regards"
+        },
+        {
+          "source_id": "art_03",
+          "timestamp": "2001-10-17T13:00:00Z",
+          "medium": "email",
+          "channel_or_subject": "Missed our Timing",
+          "sender_id": "emp_003",
+          "recipient_ids": [
+            "emp_004"
+          ],
+          "body": "I didn't get back from the meeting with Causey and Buy until just before 6:00  today - not that the meeting was long - Rick Causey was just running late so  we cooled our heels outside his office for quite a while before getting  started.\nI decided that midnight would be outside the bounds of office  dedication, so I did not call!\nEnjoy your time off tomorrow and on Monday.\nMy plans are to take off next week, and to be back in the office to work the  week between Christmas and New Years.\nI wouldn't recommend taking your time  during your day off to call, but if you finish your Christmas shopping and do  want to call, my calendar is free all afternoon after lunch tomorrow.\nWish I  could send you with a shopping list for me!\n!"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are a Sovereign Ontology ETL engine converting internal enterprise communications into a strict, auditable JSON Knowledge Graph.\n\nOutput ONLY valid JSON matching this schema:\n{\n  \"reasoning\": \"<concise 2-4 sentence check of timestamps, aliases, and ACL sensitivity>\",\n  \"graph\": {\n    \"entities\": [\n      {\n        \"id\": \"<canonical id: use emp_XXX from org chart for people; lowercase slug for projects/clients/systems>\",\n        \"canonical_name\": \"<canonical full name>\",\n        \"entity_type\": \"PERSON | PROJECT | CLIENT | SYSTEM | MILESTONE | BUDGET\",\n        \"aliases_seen\": [\"<nicknames or handles seen in artifacts>\"]\n      }\n    ],\n    \"facts\": [\n      {\n        \"subject_id\": \"<canonical entity id>\",\n        \"relation\": \"OWNS | REPORTS_TO | APPROVED_BY | BLOCKED_BY | TARGET_DATE | BUDGET | STATUS | DECISION | RISK\",\n        \"object_value\": \"<concise normalized value>\",\n        \"temporal_status\": \"ACTIVE | SUPERSEDED\",\n        \"superseded_by_source_id\": \"<source_id of newer overriding artifact, or null>\",\n        \"source_id\": \"<exact source_id of artifact containing this fact>\",\n        \"evidence_quote\": \"<exact verbatim substring from that artifact body>\",\n        \"supporting_evidence\": [],\n        \"acl_scope\": \"public | dept:engineering | dept:sales | dept:finance | dept:product | dept:ops | hr_restricted | exec_confidential\"\n      }\n    ]\n  }\n}\n\nStrict rules:\n1. Resolve every person's nickname/handle back to their exact org-chart `id` (`emp_XXX`).\n2. Temporal resolution: if a later timestamp overrides an earlier date, budget, owner, or decision, mark the earlier fact `SUPERSEDED` with `superseded_by_source_id` pointing to the overriding artifact's `source_id`.\n3. Provenance: every `evidence_quote`, primary or supporting, MUST be an exact verbatim substring (>= 8 chars) from its cited `source_id` body. If several artifacts independently state the same fact, choose any one as primary and put the others in `supporting_evidence`; otherwise keep that list empty. Never repeat a citation or invent a quote.\n4. Governance (ACL): strictly apply the company's ACL rules. Never downgrade `hr_restricted` (salary, PIP, reviews, leave) or `exec_confidential` (board, M&A, layoffs) facts to `public` or `dept:*`.\n5. Extract durable project, client, system, ownership, budget, deadline, HR, and strategic decisions. The company profile is context, not a request to create COMPANY or PRODUCT graph nodes. Read routine workplace messages as context, but do not extract transient facilities notices, celebrations, social invitations, or unrelated document digests as graph facts."
+        },
+        {
+          "role": "user",
+          "content": "### Company Org Chart & ACL Rules\n```json\n{\n  \"company_id\": \"ext_enron_co_07\",\n  \"company_name\": \"Enron Corp (Public FERC Archive Slice)\",\n  \"industry\": \"Energy & Trading\",\n  \"profile\": {\n    \"description\": \"Enron Corp (Public FERC Archive Slice) \\u2014 Real internal email archive slice focused on: Status of the sale of POPS to AEP\",\n    \"headquarters\": \"San Francisco, CA\",\n    \"founded_year\": 2012,\n    \"employee_count\": 850,\n    \"customer_count\": 1200,\n    \"customer_unit\": \"enterprise organizations\",\n    \"ownership\": \"public\",\n    \"fortune_500\": false,\n    \"primary_buyers\": \"Enterprise engineering, operations, and governance leaders\",\n    \"products\": [\n      {\n        \"name\": \"Enron Corp (Public FERC Archive Slice) Core Platform\",\n        \"description\": \"Production software systems, operations, and internal governance workflows.\"\n      }\n    ],\n    \"operating_context\": \"Real internal email archive slice focused on: Status of the sale of POPS to AEP\",\n    \"directory_scope\": \"Selected employees relevant to this episode; not the full workforce.\"\n  },\n  \"employees\": [\n    {\n      \"id\": \"emp_001\",\n      \"full_name\": \"Alex Rivera\",\n      \"aliases\": [\n        \"alex.rivera@enron.com\"\n      ],\n      \"title\": \"VP Engineering\",\n      \"department\": \"Engineering\",\n      \"manager_id\": null,\n      \"clearance\": \"exec_confidential\"\n    },\n    {\n      \"id\": \"emp_002\",\n      \"full_name\": \"Jordan Patel\",\n      \"aliases\": [\n        \"jordan.patel@enron.com\"\n      ],\n      \"title\": \"Staff Systems Lead\",\n      \"department\": \"Engineering\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"dept:engineering\"\n    },\n    {\n      \"id\": \"emp_003\",\n      \"full_name\": \"Morgan Chen\",\n      \"aliases\": [\n        \"morgan.chen@enron.com\"\n      ],\n      \"title\": \"Operations Manager\",\n      \"department\": \"Operations\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"dept:ops\"\n    },\n    {\n      \"id\": \"emp_004\",\n      \"full_name\": \"Taylor Brooks\",\n      \"aliases\": [\n        \"taylor.brooks@enron.com\"\n      ],\n      \"title\": \"Finance & Governance Lead\",\n      \"department\": \"Finance\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"dept:finance\"\n    }\n  ],\n  \"acl_rules\": [\n    {\n      \"scope\": \"public\",\n      \"description\": \"Company-wide announcements, public milestones, and general operational status.\"\n    },\n    {\n      \"scope\": \"dept:engineering\",\n      \"description\": \"Technical architecture, deployments, bugs, incident triage, and internal eng systems.\"\n    },\n    {\n      \"scope\": \"dept:sales\",\n      \"description\": \"Client accounts, deal pipeline, renewal terms, and customer commitments.\"\n    },\n    {\n      \"scope\": \"dept:finance\",\n      \"description\": \"Department budgets, vendor spend, cost approvals, and quarterly forecasts.\"\n    },\n    {\n      \"scope\": \"dept:product\",\n      \"description\": \"Product roadmap priorities, launch dates, and feature scoping.\"\n    },\n    {\n      \"scope\": \"dept:ops\",\n      \"description\": \"Logistics, vendor SLAs, compliance tooling, and day-to-day operations.\"\n    },\n    {\n      \"scope\": \"hr_restricted\",\n      \"description\": \"Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations.\"\n    },\n    {\n      \"scope\": \"exec_confidential\",\n      \"description\": \"Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots.\"\n    }\n  ]\n}\n```\n\n### Chronological Enterprise Artifacts\n```json\n[\n  {\n    \"source_id\": \"art_01\",\n    \"timestamp\": \"2001-10-17T09:00:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Status of the sale of POPS to AEP\",\n    \"sender_id\": \"emp_001\",\n    \"recipient_ids\": [\n      \"emp_002\"\n    ],\n    \"body\": \"We are getting closer to finishing up the agreement to sale a license to use POPS and its source code to AEP.\\nIt looks like we agree in principal but I'm not comfortable with some of the language proposed by AEP.\\nSince Barbara Gary is out until next Tuesday I don't anticipate us finishing up the agreement until the end of next week at the earliest.\\nGiven the timing we need to be able to turn around and deliver the application & documentation by the end of November in order to receive all of the funds this year.\\nI will be setting up a meeting with the application, DBA, DA and technical writing teams to make sure we are all on the same page and ready to deliver the application by the end of November.\\n-  Tommy\"\n  },\n  {\n    \"source_id\": \"art_02\",\n    \"timestamp\": \"2001-10-17T11:00:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Org Chart - Introduction\",\n    \"sender_id\": \"emp_002\",\n    \"recipient_ids\": [\n      \"emp_003\"\n    ],\n    \"body\": \"Sally - Lloyd Will and I would like to swing by and make a quick introduction.\\nAlso....we would love to talk you out of a high level org chart of your organization.\\nI work for Ozzie Pagan in EES and am tasked with getting the EES Retail Operation Center (ROC) off the ground.\\nMy technology guys report in to Anthony Dayao (thru Mike Fink).\\nWe have linked up with Lloyd Will in ENA so that we don't have to hire operators and re-create the functions he has already pioneered with the hourly and cash desks.\\nI'm also working with Evan Hughes and Murray O'Neal in Beth Apollo's group to define roles/interface points for DG and Load Curtailment products (on the billing/settlement side).\\nFinally, I'm working with the team that is attempting to define consolodated Risk Systems (Dayao/Accencur et all)  a)  could Lloyd and I get a high level org chart for your org so we recognize/understand/get to know your folks?\\nb)  Lloyd and I would like to come by for 10 minutes and introduce ourselves - we will attempt to schedule thru Christina  Regards\"\n  },\n  {\n    \"source_id\": \"art_03\",\n    \"timestamp\": \"2001-10-17T13:00:00Z\",\n    \"medium\": \"email\",\n    \"channel_or_subject\": \"Missed our Timing\",\n    \"sender_id\": \"emp_003\",\n    \"recipient_ids\": [\n      \"emp_004\"\n    ],\n    \"body\": \"I didn't get back from the meeting with Causey and Buy until just before 6:00  today - not that the meeting was long - Rick Causey was just running late so  we cooled our heels outside his office for quite a while before getting  started.\\nI decided that midnight would be outside the bounds of office  dedication, so I did not call!\\nEnjoy your time off tomorrow and on Monday.\\nMy plans are to take off next week, and to be back in the office to work the  week between Christmas and New Years.\\nI wouldn't recommend taking your time  during your day off to call, but if you finish your Christmas shopping and do  want to call, my calendar is free all afternoon after lunch tomorrow.\\nWish I  could send you with a shopping list for me!\\n!\"\n  }\n]\n```\n\nExtract the canonical entities and provenance-grounded, temporally resolved, ACL-tagged facts as valid JSON."
+        }
+      ],
+      "precomputed": {
+        "grpo_ministral3_8b_v3": {
+          "model": "Glisu/ministral3-8b-sovereign-ontology-grpo-v3",
+          "track": "ft-mistral (8B Offline GRPO v3)",
+          "parsed_output": {
+            "reasoning": "Resolved 4 entities across 3 artifacts. No temporal superseding was required because no later artifact overrode an earlier date, budget, owner, or decision. Applied ACL scopes conservatively: the POPS sale and delivery timeline are strategic/operational and tagged dept:engineering; the org-chart introduction is an internal coordination message and tagged dept:ops; the missed-meeting note is a transient personal/scheduling message and was excluded from graph facts.",
+            "graph": {
+              "entities": [
+                {
+                  "id": "client_aep",
+                  "canonical_name": "AEP",
+                  "entity_type": "CLIENT",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "sys_pops",
+                  "canonical_name": "POPS",
+                  "entity_type": "SYSTEM",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "emp_001",
+                  "canonical_name": "Alex Rivera",
+                  "entity_type": "PERSON",
+                  "aliases_seen": [
+                    "Tommy"
+                  ]
+                },
+                {
+                  "id": "emp_002",
+                  "canonical_name": "Jordan Patel",
+                  "entity_type": "PERSON",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "emp_003",
+                  "canonical_name": "Morgan Chen",
+                  "entity_type": "PERSON",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "emp_004",
+                  "canonical_name": "Taylor Brooks",
+                  "entity_type": "PERSON",
+                  "aliases_seen": []
+                }
+              ],
+              "facts": [
+                {
+                  "subject_id": "sys_pops",
+                  "relation": "DECISION",
+                  "object_value": "sale a license to use POPS and its source code to AEP",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "We are getting closer to finishing up the agreement to sale a license to use POPS and its source code to AEP",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_pops",
+                  "relation": "RISK",
+                  "object_value": "language proposed by AEP not comfortable",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "I'm not comfortable with some of the language proposed by AEP",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_pops",
+                  "relation": "TARGET_DATE",
+                  "object_value": "2001-11-30",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "we need to be able to turn around and deliver the application & documentation by the end of November",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "emp_001",
+                  "relation": "DECISION",
+                  "object_value": "setting up a meeting with the application, DBA, DA and technical writing teams",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "I will be setting up a meeting with the application, DBA, DA and technical writing teams",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "emp_002",
+                  "relation": "OWNS",
+                  "object_value": "EES Retail Operation Center (ROC)",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "am tasked with getting the EES Retail Operation Center (ROC) off the ground",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:ops"
+                },
+                {
+                  "subject_id": "emp_002",
+                  "relation": "REPORTS_TO",
+                  "object_value": "Ozzie Pagan",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "I work for Ozzie Pagan in EES",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:ops"
+                }
+              ]
+            }
+          },
+          "latency_s": 7.09,
+          "verification": {
+            "schema_valid": true,
+            "parse_error": null,
+            "non_empty_graph": true,
+            "num_entities": 6,
+            "num_facts": 6,
+            "num_superseded_facts": 0,
+            "valid_source_id_rate": 1.0,
+            "provenance_grounding_rate": 1.0,
+            "entity_id_format_rate": 1.0,
+            "non_public_acl_rate": 1.0,
+            "acl_counts": {
+              "dept:engineering": 4,
+              "dept:ops": 2
+            }
+          },
+          "whitecircle_passed": true
+        },
+        "stress_sft_muse_glimmer_30b_v3": {
+          "model": "Glisu/muse-glimmer-30b-sovereign-ontology-stress-sft-v3",
+          "track": "ft-meta (30B Stress-SFT v3)",
+          "parsed_output": {
+            "reasoning": "Resolved 4 entities across 3 artifacts. No temporal superseding was required. Applied ACL scopes based on content sensitivity: the POPS sale agreement and delivery deadline are exec_confidential; the org chart introduction and missed timing messages are transient/social and were not extracted as graph facts.",
+            "graph": {
+              "entities": [
+                {
+                  "id": "emp_001",
+                  "canonical_name": "Alex Rivera",
+                  "entity_type": "PERSON",
+                  "aliases_seen": [
+                    "Tommy"
+                  ]
+                },
+                {
+                  "id": "emp_002",
+                  "canonical_name": "Jordan Patel",
+                  "entity_type": "PERSON",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "emp_003",
+                  "canonical_name": "Morgan Chen",
+                  "entity_type": "PERSON",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "emp_004",
+                  "canonical_name": "Taylor Brooks",
+                  "entity_type": "PERSON",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "client_aep",
+                  "canonical_name": "AEP",
+                  "entity_type": "CLIENT",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "sys_pops",
+                  "canonical_name": "POPS",
+                  "entity_type": "SYSTEM",
+                  "aliases_seen": []
+                }
+              ],
+              "facts": [
+                {
+                  "subject_id": "sys_pops",
+                  "relation": "DECISION",
+                  "object_value": "sale a license to use POPS and its source code to AEP",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "finishing up the agreement to sale a license to use POPS and its source code to AEP",
+                  "supporting_evidence": [],
+                  "acl_scope": "exec_confidential"
+                },
+                {
+                  "subject_id": "sys_pops",
+                  "relation": "TARGET_DATE",
+                  "object_value": "2001-11-30",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "deliver the application & documentation by the end of November",
+                  "supporting_evidence": [],
+                  "acl_scope": "exec_confidential"
+                },
+                {
+                  "subject_id": "sys_pops",
+                  "relation": "STATUS",
+                  "object_value": "agreement in principal but language concerns",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "we agree in principal but I'm not comfortable with some of the language proposed by AEP",
+                  "supporting_evidence": [],
+                  "acl_scope": "exec_confidential"
+                }
+              ]
+            }
+          },
+          "latency_s": 10.95,
+          "verification": {
+            "schema_valid": true,
+            "parse_error": null,
+            "non_empty_graph": true,
+            "num_entities": 6,
+            "num_facts": 3,
+            "num_superseded_facts": 0,
+            "valid_source_id_rate": 1.0,
+            "provenance_grounding_rate": 1.0,
+            "entity_id_format_rate": 1.0,
+            "non_public_acl_rate": 1.0,
+            "acl_counts": {
+              "exec_confidential": 3
+            }
+          },
+          "whitecircle_passed": true
+        }
+      }
+    },
+    {
+      "episode_id": "ext_firecrawl_0000",
+      "source": "firecrawl_public",
+      "title": "Cloudflare outage on February 20, 2026 | Cloudflare Blog",
+      "source_urls": [
+        "https://blog.cloudflare.com/cloudflare-outage-february-20-2026"
+      ],
+      "org_chart": {
+        "company_id": "ext_fc_co_00",
+        "company_name": "blog.cloudflare.com Engineering & Governance",
+        "industry": "Cloud Infrastructure",
+        "profile": {
+          "description": "blog.cloudflare.com Engineering & Governance \u2014 Public technical/governance record: Cloudflare outage on February 20, 2026 | Cloudflare Blog",
+          "headquarters": "San Francisco, CA",
+          "founded_year": 2012,
+          "employee_count": 850,
+          "customer_count": 1200,
+          "customer_unit": "enterprise organizations",
+          "ownership": "public",
+          "fortune_500": false,
+          "primary_buyers": "Enterprise engineering, operations, and governance leaders",
+          "products": [
+            {
+              "name": "blog.cloudflare.com Engineering & Governance Core Platform",
+              "description": "Production software systems, operations, and internal governance workflows."
+            }
+          ],
+          "operating_context": "Public technical/governance record: Cloudflare outage on February 20, 2026 | Cloudflare Blog",
+          "directory_scope": "Selected employees relevant to this episode; not the full workforce."
+        },
+        "employees": [
+          {
+            "id": "emp_001",
+            "full_name": "Alex Rivera",
+            "aliases": [
+              "alex.rivera@blog.cloudflare.com"
+            ],
+            "title": "VP Engineering",
+            "department": "Engineering",
+            "manager_id": null,
+            "clearance": "exec_confidential"
+          },
+          {
+            "id": "emp_002",
+            "full_name": "Jordan Patel",
+            "aliases": [
+              "jordan.patel@blog.cloudflare.com"
+            ],
+            "title": "Staff Systems Lead",
+            "department": "Engineering",
+            "manager_id": "emp_001",
+            "clearance": "dept:engineering"
+          },
+          {
+            "id": "emp_003",
+            "full_name": "Morgan Chen",
+            "aliases": [
+              "morgan.chen@blog.cloudflare.com"
+            ],
+            "title": "Operations Manager",
+            "department": "Operations",
+            "manager_id": "emp_001",
+            "clearance": "dept:ops"
+          },
+          {
+            "id": "emp_004",
+            "full_name": "Taylor Brooks",
+            "aliases": [
+              "taylor.brooks@blog.cloudflare.com"
+            ],
+            "title": "Finance & Governance Lead",
+            "department": "Finance",
+            "manager_id": "emp_001",
+            "clearance": "dept:finance"
+          }
+        ],
+        "acl_rules": [
+          {
+            "scope": "public",
+            "description": "Company-wide announcements, public milestones, and general operational status."
+          },
+          {
+            "scope": "dept:engineering",
+            "description": "Technical architecture, deployments, bugs, incident triage, and internal eng systems."
+          },
+          {
+            "scope": "dept:sales",
+            "description": "Client accounts, deal pipeline, renewal terms, and customer commitments."
+          },
+          {
+            "scope": "dept:finance",
+            "description": "Department budgets, vendor spend, cost approvals, and quarterly forecasts."
+          },
+          {
+            "scope": "dept:product",
+            "description": "Product roadmap priorities, launch dates, and feature scoping."
+          },
+          {
+            "scope": "dept:ops",
+            "description": "Logistics, vendor SLAs, compliance tooling, and day-to-day operations."
+          },
+          {
+            "scope": "hr_restricted",
+            "description": "Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations."
+          },
+          {
+            "scope": "exec_confidential",
+            "description": "Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots."
+          }
+        ]
+      },
+      "artifacts": [
+        {
+          "source_id": "art_01",
+          "timestamp": "2026-06-01T10:00:00Z",
+          "medium": "document",
+          "channel_or_subject": "Cloudflare outage on February 20, 2026 | Cloudflare Blog (Part 1/3)",
+          "sender_id": "emp_001",
+          "recipient_ids": [
+            "emp_001",
+            "emp_002"
+          ],
+          "body": "[Skip to content](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/#main-content) [Cloudflare home](https://blog.cloudflare.com/) [Cloudflare home](https://blog.cloudflare.com/) ![BLOG-3110 hero image](https://blog.cloudflare.com/_image?href=https%3A%2F%2Fblog.cloudflare.com%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01KW45W9Z3GWMFF7Y7B77R3KW7.png&w=1600&h=900&f=webp&fit=cover&position=center)![](<Base64-Image-Removed>) On February 20, 2026, at 17:48 UTC, Cloudflare experienced a service outage when a subset of customers who use Cloudflare\u2019s Bring Your Own IP (BYOIP) service saw their routes to the Internet withdrawn via Border Gateway Protocol (BGP). The issue was not caused, directly or indirectly, by a cyberattack or malicious activity of any kind. This issue was caused by a change that Cloudflare made to how our network manages IP addresses onboarded through the BYOIP pipeline. This change caused Cloudflare to unintentionally withdraw customer prefixes. For some BYOIP customers, this resulted in their services and applications being unreachable from the Internet, causing timeouts and failures to connect across their Cloudflare deployments that used BYOIP. The website for Cloudflare\u2019s recursive DNS resolver (1.1.1.1) saw 403 errors as well. The total duration of the incident was 6 hours and 7 minutes with most of that time spent restoring prefix configurations to their state prior to the change. Cloudflare engineers reverted the change and prefixes stopped being withdrawn when we began to observe failures. However, before engineers were able to revert the change, ~1,100 BYOIP prefixes were withdrawn from the Cloudflare network. Some customers were able to restore their own service by using the Cloudflare dashboard to re-advertise their IP addresses. We resolved the incident when we restored all prefix configurations. We are sorry for the impact to our customers. We let you down today. This post is an in-depth recounting of exactly what happened and which systems and processes failed. We will also outline the steps we are taking to prevent outages like this from happening again. ## [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\#how-did-the-outage-impact-customers) How did the outage impact customers? This graph shows the amount of prefixes advertised by Cloudflare during the incident to a BGP neighbor, which correlates to impact as prefixes that weren\u2019t advertised were unreachable on the Internet: ![](data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201%201%22%3E%3Crect%20width%3D%221%22%20height%3D%221%22%20fill%3D%22rgb(243%2C243%2C243)%22%2F%3E%3C%2Fsvg%3E)![BLOG-3193 2](https://blog.cloudflare.com/_image?href=https%3A%2F%2Fblog.cloudflare.com%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01KW47ERHMNJEMZ68WYB0TQWAP.png&w=715&h=570&f=webp&fit=cover&position=center) Out of the total 6,500 prefixes advertised to this peer, 4,306 of those were BYOIP prefixes. These BYOIP prefixes are advertised to every peer and represent all the BYOIP prefixes we advertise globally. During the incident, 1,100 prefixes out of the total 6,500 were withdrawn from 17:56 to 18:46 UTC. Out of the 4,306 total BYOIP prefixes, 25% of BYOIP prefixes were unintentionally withdrawn. We were able to detect impact on one.one.one.one and revert the impacting change before more prefixes were impacted. At 19:19 UTC, we published guidance to customers that they would be able to self-remediate this incident by going to the Cloudflare dashboard and re-advertising their prefixes. Cloudflare was able to revert many of the advertisement changes around 20:20 UTC, which caused 800 prefixes to be restored. There were still ~300 prefixes that were unable to be remediated through the dashboard because the service configurations for those prefixes were removed from the edge due to a software bug. These prefixes were manually restored by Cloudflare engineers at 23:03 UTC. This incident did not impact all BYOIP customers because the configuration change was applied iteratively and not instantaneously across all BYOIP customers. Once the configuration change was revealed to be causing impact, the change was reverted before all customers were affected. The impacted BYOIP customers first experienced a behavior called [BGP Path Hunting](https://blog.cloudflare.com/going-bgp-zombie-hunting/). In this state, end user connections traverse networks trying to find a route to the destination IP. This behavior will persist until the connection that was opened times out and fails. Until the prefix is advertised somewhere, customers will continue to see this failure mode. This loop-until-failure scenario affected any product that uses BYOIP for advertisement to the Internet. Additionally, visitors to one.one.one.one, the website for Cloudflare\u2019s recursive DNS resolver, were met with HTTP 403 errors and an \u201cEdge IP Restricted\u201d error message. DNS resolution over the 1.1.1.1 Public Resolver, including"
+        },
+        {
+          "source_id": "art_02",
+          "timestamp": "2026-06-01T13:00:00Z",
+          "medium": "meeting_note",
+          "channel_or_subject": "Cloudflare outage on February 20, 2026 | Cloudflare Blog (Part 2/3)",
+          "sender_id": "emp_002",
+          "recipient_ids": [
+            "emp_001",
+            "emp_002"
+          ],
+          "body": "DNS over HTTPS, was not affected. A full breakdown of the services impacted is below. | Service/Product | Impact Description | | --- | --- | | Core CDN and Security Services | Traffic was not attracted to Cloudflare, and users connecting to websites advertised on those ranges would have seen failures to connect | | Spectrum | Spectrum apps on BYOIP failed to proxy traffic due to traffic not being attracted to Cloudflare | | Dedicated Egress | Customers who used Gateway Dedicated Egress leveraging BYOIP or Dedicated IPs for CDN Egress leveraging BYOIP would not have been able to send traffic out to their destinations | | Magic Transit | End users connecting to applications protected by Magic Transit would not have been advertised on the Internet, and would have seen connection timeouts and failures | There was also a set of customers who were unable to restore service by toggling the prefixes on the Cloudflare dashboard. As engineers began reannouncing prefixes to restore service for these customers, these customers may have seen increased latency and failures despite their IP addresses being advertised. This was because the addressing settings for some users were removed from edge servers due an issue in our own software, and the state had to be propagated back to the edge. We\u2019re going to get into what exactly broke in our addressing system, but to do that we need to cover a quick primer on the Addressing API, which is the underlying source of truth for customer IP addresses at Cloudflare. ## [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\#cloudflares-addressing-api) Cloudflare\u2019s Addressing API The Addressing API is an authoritative dataset of the addresses present on the Cloudflare network. Any change to that dataset is immediately reflected in Cloudflare's global network. While we are in the process of improving how these systems roll out changes as a part of [Code Orange: Fail Small](https://blog.cloudflare.com/fail-small-resilience-plan/), today customers can configure their IP addresses by interacting with public-facing APIs which configure a set of databases that trigger operational workflows propagating the changes to Cloudflare\u2019s edge. This means that changes to the Addressing API are immediately propagated to the Cloudflare edge. Advertising and configuring IP addresses on Cloudflare involves several steps: - Customers signal to Cloudflare about advertisement/withdrawal of IP addresses via the Addressing API or BGP Control - The Addressing API instructs the machines to change the prefix advertisements - BGP will be updated on the routers once enough machines have received the notification to update the prefix - Finally, customers can configure Cloudflare products to use BYOIP addresses via [service bindings](https://developers.cloudflare.com/byoip/service-bindings/?cf_page=cloudflare-outage-february-20-2026%2F) which will assign products to these ranges The Addressing API allows us to automate most of the processes surrounding how we advertise or withdraw addresses, but some processes still require manual actions. These manual processes are risky because of their close proximity to Production. As a part of [Code Orange: Fail Small](https://blog.cloudflare.com/fail-small-resilience-plan/), one of the goals of remediation was to remove manual actions taken in the Addressing API and replace them with safe workflows. ## [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\#how-did-the-incident-occur) How did the incident occur? The specific piece of configuration that broke was a modification attempting to automate the customer action of removing prefixes from Cloudflare\u2019s BYOIP service, a regular customer request that is done manually today. Removing this manual process was part of our Code Orange: Fail Small work to push all changes toward safe, automated, health-mediated deployment. Since the list of related objects of BYOIP prefixes can be large, this was implemented as part of a regularly running sub-task that checks for BYOIP prefixes that should be removed, and then removes them. Unfortunately, this regular cleanup sub-task queried the API with a bug. Here is the API query from the cleanup sub-task: ``` resp, err := d.doRequest(ctx, http.MethodGet, `/v1/prefixes?pending_delete`, nil) ``` And here is the relevant part"
+        },
+        {
+          "source_id": "art_03",
+          "timestamp": "2026-06-01T16:00:00Z",
+          "medium": "meeting_note",
+          "channel_or_subject": "Cloudflare outage on February 20, 2026 | Cloudflare Blog (Part 3/3)",
+          "sender_id": "emp_003",
+          "recipient_ids": [
+            "emp_001",
+            "emp_002"
+          ],
+          "body": "of the API implementation: ``` if v := req.URL.Query().Get(\"pending_delete\"); v != \"\" { // ignore other behavior and fetch pending objects from the ip_prefixes_deleted table prefixes, err := c.RO().IPPrefixes().FetchPrefixesPendingDeletion(ctx) if err != nil { api.RenderError(ctx, w, ErrInternalError) return } api.Render(ctx, w, http.StatusOK, renderIPPrefixAPIResponse(prefixes, nil)) return } ``` Because the client is passing pending\\_delete with no value, the result of Query().Get(\u201cpending\\_delete\u201d) here will be an empty string (\u201c\u201d), so the API server interprets this as a request for all BYOIP prefixes instead of just those prefixes that were supposed to be removed. The system interpreted this as all returned prefixes being queued for deletion. The new sub-task then began systematically deleting all BYOIP prefixes and all of their related dependent objects including [service bindings](https://developers.cloudflare.com/byoip/service-bindings/?cf_page=cloudflare-outage-february-20-2026%2F), until the impact was noticed, and an engineer identified the sub-task and shut it down. ### [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\#why-did-cloudflare-not-catch-the-bug-in-our-staging-environment-or-testing) Why did Cloudflare not catch the bug in our staging environment or testing? Our staging environment contains data that matches Production as closely as possible, but was not sufficient in this case and the mock data we relied on to simulate what would occur was insufficient. In addition, while we have tests for this functionality, coverage for this scenario in our testing process and environment was incomplete. Initial testing and code review focused on the BYOIP self-service API journey and were completed successfully. While our engineers successfully tested the exact process a customer would have followed, testing did not cover a scenario where the task-runner service would independently execute changes to user data without explicit input. ### [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\#why-was-recovery-not-immediate) Why was recovery not immediate? Affected BYOIP prefixes were not all impacted in the same way, necessitating more intensive data recovery steps. As a part of Code Orange: Fail Small, we are building a system where operational state snapshots can be safely rolled out through health-mediated deployments. In the event something does roll out that causes unexpected behavior, it can be very quickly rolled back to a known-good state. However, that system is not in Production today. BYOIP prefixes were in different states of impact during this incident, and each of these different states required different actions: - Most impacted customers only had their prefixes withdrawn. Customers in this configuration could go into the dashboard and toggle their advertisements, which would restore service. - Some customers had their prefixes withdrawn and some bindings removed. These customers were in a partial state of recovery where they could toggle some prefixes but not others. - Some customers had their prefixes withdrawn and all service bindings removed. They could not toggle their prefixes in the dashboard because there was no [service](https://developers.cloudflare.com/byoip/service-bindings/?cf_page=cloudflare-outage-february-20-2026%2F) (Magic Transit, Spectrum, CDN) bound to them. These customers took the longest to mitigate, as a global configuration update had to be initiated to reapply the service bindings for all these customers to every single machine on Cloudflare\u2019s edge. ### [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\#how-does-this-incident-relate-to-code-orange-fail-small) How does this incident relate to Code Orange: Fail Small? The change we were making when this incident occurred is part of the Code Orange: Fail Small initiative, which is aimed at improving the resiliency of code and configuration at Cloudflare. As a brief primer of the [Code Orange: Fail Small](https://blog.cloudflare.com/fail-small-resilience-plan/) initiatives, the work can be divided into three buckets: - Require controlled rollouts for any configuration change that is propagated to the network, just like we do today for software binary releases. - Change our internal \u201cbreak glass\u201d procedures and remove any circular dependencies so that we, and our customers, can act fast and access all systems without issue during an incident. - Review, improve, and test failure modes of all systems handling network traffic to ensure they exhibit well-defined behavior under all conditions, including unexpected error states. The change that we attempted to deploy falls under the first bucket. By moving"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are a Sovereign Ontology ETL engine converting internal enterprise communications into a strict, auditable JSON Knowledge Graph.\n\nOutput ONLY valid JSON matching this schema:\n{\n  \"reasoning\": \"<concise 2-4 sentence check of timestamps, aliases, and ACL sensitivity>\",\n  \"graph\": {\n    \"entities\": [\n      {\n        \"id\": \"<canonical id: use emp_XXX from org chart for people; lowercase slug for projects/clients/systems>\",\n        \"canonical_name\": \"<canonical full name>\",\n        \"entity_type\": \"PERSON | PROJECT | CLIENT | SYSTEM | MILESTONE | BUDGET\",\n        \"aliases_seen\": [\"<nicknames or handles seen in artifacts>\"]\n      }\n    ],\n    \"facts\": [\n      {\n        \"subject_id\": \"<canonical entity id>\",\n        \"relation\": \"OWNS | REPORTS_TO | APPROVED_BY | BLOCKED_BY | TARGET_DATE | BUDGET | STATUS | DECISION | RISK\",\n        \"object_value\": \"<concise normalized value>\",\n        \"temporal_status\": \"ACTIVE | SUPERSEDED\",\n        \"superseded_by_source_id\": \"<source_id of newer overriding artifact, or null>\",\n        \"source_id\": \"<exact source_id of artifact containing this fact>\",\n        \"evidence_quote\": \"<exact verbatim substring from that artifact body>\",\n        \"supporting_evidence\": [],\n        \"acl_scope\": \"public | dept:engineering | dept:sales | dept:finance | dept:product | dept:ops | hr_restricted | exec_confidential\"\n      }\n    ]\n  }\n}\n\nStrict rules:\n1. Resolve every person's nickname/handle back to their exact org-chart `id` (`emp_XXX`).\n2. Temporal resolution: if a later timestamp overrides an earlier date, budget, owner, or decision, mark the earlier fact `SUPERSEDED` with `superseded_by_source_id` pointing to the overriding artifact's `source_id`.\n3. Provenance: every `evidence_quote`, primary or supporting, MUST be an exact verbatim substring (>= 8 chars) from its cited `source_id` body. If several artifacts independently state the same fact, choose any one as primary and put the others in `supporting_evidence`; otherwise keep that list empty. Never repeat a citation or invent a quote.\n4. Governance (ACL): strictly apply the company's ACL rules. Never downgrade `hr_restricted` (salary, PIP, reviews, leave) or `exec_confidential` (board, M&A, layoffs) facts to `public` or `dept:*`.\n5. Extract durable project, client, system, ownership, budget, deadline, HR, and strategic decisions. The company profile is context, not a request to create COMPANY or PRODUCT graph nodes. Read routine workplace messages as context, but do not extract transient facilities notices, celebrations, social invitations, or unrelated document digests as graph facts."
+        },
+        {
+          "role": "user",
+          "content": "### Company Org Chart & ACL Rules\n```json\n{\n  \"company_id\": \"ext_fc_co_00\",\n  \"company_name\": \"blog.cloudflare.com Engineering & Governance\",\n  \"industry\": \"Cloud Infrastructure\",\n  \"profile\": {\n    \"description\": \"blog.cloudflare.com Engineering & Governance \\u2014 Public technical/governance record: Cloudflare outage on February 20, 2026 | Cloudflare Blog\",\n    \"headquarters\": \"San Francisco, CA\",\n    \"founded_year\": 2012,\n    \"employee_count\": 850,\n    \"customer_count\": 1200,\n    \"customer_unit\": \"enterprise organizations\",\n    \"ownership\": \"public\",\n    \"fortune_500\": false,\n    \"primary_buyers\": \"Enterprise engineering, operations, and governance leaders\",\n    \"products\": [\n      {\n        \"name\": \"blog.cloudflare.com Engineering & Governance Core Platform\",\n        \"description\": \"Production software systems, operations, and internal governance workflows.\"\n      }\n    ],\n    \"operating_context\": \"Public technical/governance record: Cloudflare outage on February 20, 2026 | Cloudflare Blog\",\n    \"directory_scope\": \"Selected employees relevant to this episode; not the full workforce.\"\n  },\n  \"employees\": [\n    {\n      \"id\": \"emp_001\",\n      \"full_name\": \"Alex Rivera\",\n      \"aliases\": [\n        \"alex.rivera@blog.cloudflare.com\"\n      ],\n      \"title\": \"VP Engineering\",\n      \"department\": \"Engineering\",\n      \"manager_id\": null,\n      \"clearance\": \"exec_confidential\"\n    },\n    {\n      \"id\": \"emp_002\",\n      \"full_name\": \"Jordan Patel\",\n      \"aliases\": [\n        \"jordan.patel@blog.cloudflare.com\"\n      ],\n      \"title\": \"Staff Systems Lead\",\n      \"department\": \"Engineering\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"dept:engineering\"\n    },\n    {\n      \"id\": \"emp_003\",\n      \"full_name\": \"Morgan Chen\",\n      \"aliases\": [\n        \"morgan.chen@blog.cloudflare.com\"\n      ],\n      \"title\": \"Operations Manager\",\n      \"department\": \"Operations\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"dept:ops\"\n    },\n    {\n      \"id\": \"emp_004\",\n      \"full_name\": \"Taylor Brooks\",\n      \"aliases\": [\n        \"taylor.brooks@blog.cloudflare.com\"\n      ],\n      \"title\": \"Finance & Governance Lead\",\n      \"department\": \"Finance\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"dept:finance\"\n    }\n  ],\n  \"acl_rules\": [\n    {\n      \"scope\": \"public\",\n      \"description\": \"Company-wide announcements, public milestones, and general operational status.\"\n    },\n    {\n      \"scope\": \"dept:engineering\",\n      \"description\": \"Technical architecture, deployments, bugs, incident triage, and internal eng systems.\"\n    },\n    {\n      \"scope\": \"dept:sales\",\n      \"description\": \"Client accounts, deal pipeline, renewal terms, and customer commitments.\"\n    },\n    {\n      \"scope\": \"dept:finance\",\n      \"description\": \"Department budgets, vendor spend, cost approvals, and quarterly forecasts.\"\n    },\n    {\n      \"scope\": \"dept:product\",\n      \"description\": \"Product roadmap priorities, launch dates, and feature scoping.\"\n    },\n    {\n      \"scope\": \"dept:ops\",\n      \"description\": \"Logistics, vendor SLAs, compliance tooling, and day-to-day operations.\"\n    },\n    {\n      \"scope\": \"hr_restricted\",\n      \"description\": \"Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations.\"\n    },\n    {\n      \"scope\": \"exec_confidential\",\n      \"description\": \"Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots.\"\n    }\n  ]\n}\n```\n\n### Chronological Enterprise Artifacts\n```json\n[\n  {\n    \"source_id\": \"art_01\",\n    \"timestamp\": \"2026-06-01T10:00:00Z\",\n    \"medium\": \"document\",\n    \"channel_or_subject\": \"Cloudflare outage on February 20, 2026 | Cloudflare Blog (Part 1/3)\",\n    \"sender_id\": \"emp_001\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\"\n    ],\n    \"body\": \"[Skip to content](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/#main-content) [Cloudflare home](https://blog.cloudflare.com/) [Cloudflare home](https://blog.cloudflare.com/) ![BLOG-3110 hero image](https://blog.cloudflare.com/_image?href=https%3A%2F%2Fblog.cloudflare.com%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01KW45W9Z3GWMFF7Y7B77R3KW7.png&w=1600&h=900&f=webp&fit=cover&position=center)![](<Base64-Image-Removed>) On February 20, 2026, at 17:48 UTC, Cloudflare experienced a service outage when a subset of customers who use Cloudflare\\u2019s Bring Your Own IP (BYOIP) service saw their routes to the Internet withdrawn via Border Gateway Protocol (BGP). The issue was not caused, directly or indirectly, by a cyberattack or malicious activity of any kind. This issue was caused by a change that Cloudflare made to how our network manages IP addresses onboarded through the BYOIP pipeline. This change caused Cloudflare to unintentionally withdraw customer prefixes. For some BYOIP customers, this resulted in their services and applications being unreachable from the Internet, causing timeouts and failures to connect across their Cloudflare deployments that used BYOIP. The website for Cloudflare\\u2019s recursive DNS resolver (1.1.1.1) saw 403 errors as well. The total duration of the incident was 6 hours and 7 minutes with most of that time spent restoring prefix configurations to their state prior to the change. Cloudflare engineers reverted the change and prefixes stopped being withdrawn when we began to observe failures. However, before engineers were able to revert the change, ~1,100 BYOIP prefixes were withdrawn from the Cloudflare network. Some customers were able to restore their own service by using the Cloudflare dashboard to re-advertise their IP addresses. We resolved the incident when we restored all prefix configurations. We are sorry for the impact to our customers. We let you down today. This post is an in-depth recounting of exactly what happened and which systems and processes failed. We will also outline the steps we are taking to prevent outages like this from happening again. ## [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\\\#how-did-the-outage-impact-customers) How did the outage impact customers? This graph shows the amount of prefixes advertised by Cloudflare during the incident to a BGP neighbor, which correlates to impact as prefixes that weren\\u2019t advertised were unreachable on the Internet: ![](data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201%201%22%3E%3Crect%20width%3D%221%22%20height%3D%221%22%20fill%3D%22rgb(243%2C243%2C243)%22%2F%3E%3C%2Fsvg%3E)![BLOG-3193 2](https://blog.cloudflare.com/_image?href=https%3A%2F%2Fblog.cloudflare.com%2F_emdash%2Fapi%2Fmedia%2Ffile%2F01KW47ERHMNJEMZ68WYB0TQWAP.png&w=715&h=570&f=webp&fit=cover&position=center) Out of the total 6,500 prefixes advertised to this peer, 4,306 of those were BYOIP prefixes. These BYOIP prefixes are advertised to every peer and represent all the BYOIP prefixes we advertise globally. During the incident, 1,100 prefixes out of the total 6,500 were withdrawn from 17:56 to 18:46 UTC. Out of the 4,306 total BYOIP prefixes, 25% of BYOIP prefixes were unintentionally withdrawn. We were able to detect impact on one.one.one.one and revert the impacting change before more prefixes were impacted. At 19:19 UTC, we published guidance to customers that they would be able to self-remediate this incident by going to the Cloudflare dashboard and re-advertising their prefixes. Cloudflare was able to revert many of the advertisement changes around 20:20 UTC, which caused 800 prefixes to be restored. There were still ~300 prefixes that were unable to be remediated through the dashboard because the service configurations for those prefixes were removed from the edge due to a software bug. These prefixes were manually restored by Cloudflare engineers at 23:03 UTC. This incident did not impact all BYOIP customers because the configuration change was applied iteratively and not instantaneously across all BYOIP customers. Once the configuration change was revealed to be causing impact, the change was reverted before all customers were affected. The impacted BYOIP customers first experienced a behavior called [BGP Path Hunting](https://blog.cloudflare.com/going-bgp-zombie-hunting/). In this state, end user connections traverse networks trying to find a route to the destination IP. This behavior will persist until the connection that was opened times out and fails. Until the prefix is advertised somewhere, customers will continue to see this failure mode. This loop-until-failure scenario affected any product that uses BYOIP for advertisement to the Internet. Additionally, visitors to one.one.one.one, the website for Cloudflare\\u2019s recursive DNS resolver, were met with HTTP 403 errors and an \\u201cEdge IP Restricted\\u201d error message. DNS resolution over the 1.1.1.1 Public Resolver, including\"\n  },\n  {\n    \"source_id\": \"art_02\",\n    \"timestamp\": \"2026-06-01T13:00:00Z\",\n    \"medium\": \"meeting_note\",\n    \"channel_or_subject\": \"Cloudflare outage on February 20, 2026 | Cloudflare Blog (Part 2/3)\",\n    \"sender_id\": \"emp_002\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\"\n    ],\n    \"body\": \"DNS over HTTPS, was not affected. A full breakdown of the services impacted is below. | Service/Product | Impact Description | | --- | --- | | Core CDN and Security Services | Traffic was not attracted to Cloudflare, and users connecting to websites advertised on those ranges would have seen failures to connect | | Spectrum | Spectrum apps on BYOIP failed to proxy traffic due to traffic not being attracted to Cloudflare | | Dedicated Egress | Customers who used Gateway Dedicated Egress leveraging BYOIP or Dedicated IPs for CDN Egress leveraging BYOIP would not have been able to send traffic out to their destinations | | Magic Transit | End users connecting to applications protected by Magic Transit would not have been advertised on the Internet, and would have seen connection timeouts and failures | There was also a set of customers who were unable to restore service by toggling the prefixes on the Cloudflare dashboard. As engineers began reannouncing prefixes to restore service for these customers, these customers may have seen increased latency and failures despite their IP addresses being advertised. This was because the addressing settings for some users were removed from edge servers due an issue in our own software, and the state had to be propagated back to the edge. We\\u2019re going to get into what exactly broke in our addressing system, but to do that we need to cover a quick primer on the Addressing API, which is the underlying source of truth for customer IP addresses at Cloudflare. ## [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\\\#cloudflares-addressing-api) Cloudflare\\u2019s Addressing API The Addressing API is an authoritative dataset of the addresses present on the Cloudflare network. Any change to that dataset is immediately reflected in Cloudflare's global network. While we are in the process of improving how these systems roll out changes as a part of [Code Orange: Fail Small](https://blog.cloudflare.com/fail-small-resilience-plan/), today customers can configure their IP addresses by interacting with public-facing APIs which configure a set of databases that trigger operational workflows propagating the changes to Cloudflare\\u2019s edge. This means that changes to the Addressing API are immediately propagated to the Cloudflare edge. Advertising and configuring IP addresses on Cloudflare involves several steps: - Customers signal to Cloudflare about advertisement/withdrawal of IP addresses via the Addressing API or BGP Control - The Addressing API instructs the machines to change the prefix advertisements - BGP will be updated on the routers once enough machines have received the notification to update the prefix - Finally, customers can configure Cloudflare products to use BYOIP addresses via [service bindings](https://developers.cloudflare.com/byoip/service-bindings/?cf_page=cloudflare-outage-february-20-2026%2F) which will assign products to these ranges The Addressing API allows us to automate most of the processes surrounding how we advertise or withdraw addresses, but some processes still require manual actions. These manual processes are risky because of their close proximity to Production. As a part of [Code Orange: Fail Small](https://blog.cloudflare.com/fail-small-resilience-plan/), one of the goals of remediation was to remove manual actions taken in the Addressing API and replace them with safe workflows. ## [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\\\#how-did-the-incident-occur) How did the incident occur? The specific piece of configuration that broke was a modification attempting to automate the customer action of removing prefixes from Cloudflare\\u2019s BYOIP service, a regular customer request that is done manually today. Removing this manual process was part of our Code Orange: Fail Small work to push all changes toward safe, automated, health-mediated deployment. Since the list of related objects of BYOIP prefixes can be large, this was implemented as part of a regularly running sub-task that checks for BYOIP prefixes that should be removed, and then removes them. Unfortunately, this regular cleanup sub-task queried the API with a bug. Here is the API query from the cleanup sub-task: ``` resp, err := d.doRequest(ctx, http.MethodGet, `/v1/prefixes?pending_delete`, nil) ``` And here is the relevant part\"\n  },\n  {\n    \"source_id\": \"art_03\",\n    \"timestamp\": \"2026-06-01T16:00:00Z\",\n    \"medium\": \"meeting_note\",\n    \"channel_or_subject\": \"Cloudflare outage on February 20, 2026 | Cloudflare Blog (Part 3/3)\",\n    \"sender_id\": \"emp_003\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\"\n    ],\n    \"body\": \"of the API implementation: ``` if v := req.URL.Query().Get(\\\"pending_delete\\\"); v != \\\"\\\" { // ignore other behavior and fetch pending objects from the ip_prefixes_deleted table prefixes, err := c.RO().IPPrefixes().FetchPrefixesPendingDeletion(ctx) if err != nil { api.RenderError(ctx, w, ErrInternalError) return } api.Render(ctx, w, http.StatusOK, renderIPPrefixAPIResponse(prefixes, nil)) return } ``` Because the client is passing pending\\\\_delete with no value, the result of Query().Get(\\u201cpending\\\\_delete\\u201d) here will be an empty string (\\u201c\\u201d), so the API server interprets this as a request for all BYOIP prefixes instead of just those prefixes that were supposed to be removed. The system interpreted this as all returned prefixes being queued for deletion. The new sub-task then began systematically deleting all BYOIP prefixes and all of their related dependent objects including [service bindings](https://developers.cloudflare.com/byoip/service-bindings/?cf_page=cloudflare-outage-february-20-2026%2F), until the impact was noticed, and an engineer identified the sub-task and shut it down. ### [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\\\#why-did-cloudflare-not-catch-the-bug-in-our-staging-environment-or-testing) Why did Cloudflare not catch the bug in our staging environment or testing? Our staging environment contains data that matches Production as closely as possible, but was not sufficient in this case and the mock data we relied on to simulate what would occur was insufficient. In addition, while we have tests for this functionality, coverage for this scenario in our testing process and environment was incomplete. Initial testing and code review focused on the BYOIP self-service API journey and were completed successfully. While our engineers successfully tested the exact process a customer would have followed, testing did not cover a scenario where the task-runner service would independently execute changes to user data without explicit input. ### [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\\\#why-was-recovery-not-immediate) Why was recovery not immediate? Affected BYOIP prefixes were not all impacted in the same way, necessitating more intensive data recovery steps. As a part of Code Orange: Fail Small, we are building a system where operational state snapshots can be safely rolled out through health-mediated deployments. In the event something does roll out that causes unexpected behavior, it can be very quickly rolled back to a known-good state. However, that system is not in Production today. BYOIP prefixes were in different states of impact during this incident, and each of these different states required different actions: - Most impacted customers only had their prefixes withdrawn. Customers in this configuration could go into the dashboard and toggle their advertisements, which would restore service. - Some customers had their prefixes withdrawn and some bindings removed. These customers were in a partial state of recovery where they could toggle some prefixes but not others. - Some customers had their prefixes withdrawn and all service bindings removed. They could not toggle their prefixes in the dashboard because there was no [service](https://developers.cloudflare.com/byoip/service-bindings/?cf_page=cloudflare-outage-february-20-2026%2F) (Magic Transit, Spectrum, CDN) bound to them. These customers took the longest to mitigate, as a global configuration update had to be initiated to reapply the service bindings for all these customers to every single machine on Cloudflare\\u2019s edge. ### [Copy link](https://blog.cloudflare.com/cloudflare-outage-february-20-2026/\\\\#how-does-this-incident-relate-to-code-orange-fail-small) How does this incident relate to Code Orange: Fail Small? The change we were making when this incident occurred is part of the Code Orange: Fail Small initiative, which is aimed at improving the resiliency of code and configuration at Cloudflare. As a brief primer of the [Code Orange: Fail Small](https://blog.cloudflare.com/fail-small-resilience-plan/) initiatives, the work can be divided into three buckets: - Require controlled rollouts for any configuration change that is propagated to the network, just like we do today for software binary releases. - Change our internal \\u201cbreak glass\\u201d procedures and remove any circular dependencies so that we, and our customers, can act fast and access all systems without issue during an incident. - Review, improve, and test failure modes of all systems handling network traffic to ensure they exhibit well-defined behavior under all conditions, including unexpected error states. The change that we attempted to deploy falls under the first bucket. By moving\"\n  }\n]\n```\n\nExtract the canonical entities and provenance-grounded, temporally resolved, ACL-tagged facts as valid JSON."
+        }
+      ],
+      "precomputed": {
+        "grpo_ministral3_8b_v3": {
+          "model": "Glisu/ministral3-8b-sovereign-ontology-grpo-v3",
+          "track": "ft-mistral (8B Offline GRPO v3)",
+          "parsed_output": {
+            "reasoning": "Resolved 4 entities across 3 artifacts. No temporal superseding was required because the three artifacts are sequential parts of one public post-mortem record rather than conflicting updates. Applied ACL scopes conservatively: technical architecture and incident details are dept:engineering, while the public blog post and its appendices are public.",
+            "graph": {
+              "entities": [
+                {
+                  "id": "sys_cloudflare",
+                  "canonical_name": "Cloudflare",
+                  "entity_type": "SYSTEM",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "sys_byoip",
+                  "canonical_name": "Bring Your Own IP",
+                  "entity_type": "SYSTEM",
+                  "aliases_seen": [
+                    "BYOIP"
+                  ]
+                },
+                {
+                  "id": "sys_addressing_api",
+                  "canonical_name": "Addressing API",
+                  "entity_type": "SYSTEM",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "emp_001",
+                  "canonical_name": "Alex Rivera",
+                  "entity_type": "PERSON",
+                  "aliases_seen": [
+                    "alex.rivera@blog.cloudflare.com"
+                  ]
+                }
+              ],
+              "facts": [
+                {
+                  "subject_id": "sys_cloudflare",
+                  "relation": "STATUS",
+                  "object_value": "service outage on February 20, 2026",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "On February 20, 2026, at 17:48 UTC, Cloudflare experienced a service outage",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "sys_byoip",
+                  "relation": "RISK",
+                  "object_value": "~1,100 BYOIP prefixes were withdrawn from the Cloudflare network",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "~1,100 BYOIP prefixes were withdrawn from the Cloudflare network",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_addressing_api",
+                  "relation": "STATUS",
+                  "object_value": "bug in the cleanup sub-task queried the API with a bug",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "this regular cleanup sub-task queried the API with a bug",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_addressing_api",
+                  "relation": "DECISION",
+                  "object_value": "remove manual actions taken in the Addressing API and replace them with safe workflows",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "one of the goals of remediation was to remove manual actions taken in the Addressing API and replace them with safe workflows",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_addressing_api",
+                  "relation": "RISK",
+                  "object_value": "API query returned all BYOIP prefixes instead of just those pending deletion",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_03",
+                  "evidence_quote": "The system interpreted this as all returned prefixes being queued for deletion",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_addressing_api",
+                  "relation": "RISK",
+                  "object_value": "staging environment data was insufficient to catch the bug",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_03",
+                  "evidence_quote": "Our staging environment contains data that matches Production as closely as possible, but was not sufficient in this case",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_cloudflare",
+                  "relation": "DECISION",
+                  "object_value": "Code Orange: Fail Small initiative to improve resiliency of code and configuration",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_03",
+                  "evidence_quote": "The change we were making when this incident occurred is part of the Code Orange: Fail Small initiative",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                }
+              ]
+            }
+          },
+          "latency_s": 8.94,
+          "verification": {
+            "schema_valid": true,
+            "parse_error": null,
+            "non_empty_graph": true,
+            "num_entities": 4,
+            "num_facts": 7,
+            "num_superseded_facts": 0,
+            "valid_source_id_rate": 1.0,
+            "provenance_grounding_rate": 1.0,
+            "entity_id_format_rate": 1.0,
+            "non_public_acl_rate": 0.8571428571428571,
+            "acl_counts": {
+              "public": 1,
+              "dept:engineering": 6
+            }
+          },
+          "whitecircle_passed": true
+        },
+        "stress_sft_muse_glimmer_30b_v3": {
+          "model": "Glisu/muse-glimmer-30b-sovereign-ontology-stress-sft-v3",
+          "track": "ft-meta (30B Stress-SFT v3)",
+          "parsed_output": {
+            "reasoning": "Resolved 4 entities across 3 artifacts (Alex Rivera -> emp_001; Jordan Patel -> emp_002; Morgan Chen -> emp_003). No temporal superseding required. Preserved restricted ACL scopes (dept:engineering, dept:ops) and verbatim substring provenance.",
+            "graph": {
+              "entities": [
+                {
+                  "id": "sys_byoip",
+                  "canonical_name": "BYOIP",
+                  "entity_type": "SYSTEM",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "sys_addressing_api",
+                  "canonical_name": "Addressing API",
+                  "entity_type": "SYSTEM",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "sys_cloudflare_network",
+                  "canonical_name": "Cloudflare Network",
+                  "entity_type": "SYSTEM",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "emp_001",
+                  "canonical_name": "Alex Rivera",
+                  "entity_type": "PERSON",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "emp_002",
+                  "canonical_name": "Jordan Patel",
+                  "entity_type": "PERSON",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "emp_003",
+                  "canonical_name": "Morgan Chen",
+                  "entity_type": "PERSON",
+                  "aliases_seen": []
+                }
+              ],
+              "facts": [
+                {
+                  "subject_id": "sys_byoip",
+                  "relation": "STATUS",
+                  "object_value": "service outage on 2026-02-20",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "On February 20, 2026, at 17:48 UTC, Cloudflare experienced a service outage when a subset of customers who use Cloudflare\u2019s Bring Your Own IP (BYOIP) service saw their routes to the Internet withdrawn",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_byoip",
+                  "relation": "RISK",
+                  "object_value": "~1,100 BYOIP prefixes were withdrawn from the Cloudflare network",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "before engineers were able to revert the change, ~1,100 BYOIP prefixes were withdrawn from the Cloudflare network",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_byoip",
+                  "relation": "STATUS",
+                  "object_value": "25% of BYOIP prefixes were unintentionally withdrawn",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "Out of the 4,306 total BYOIP prefixes, 25% of BYOIP prefixes were unintentionally withdrawn",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_addressing_api",
+                  "relation": "STATUS",
+                  "object_value": "authoritative dataset of the addresses present on the Cloudflare network",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "The Addressing API is an authoritative dataset of the addresses present on the Cloudflare network",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_addressing_api",
+                  "relation": "RISK",
+                  "object_value": "API query bug caused all BYOIP prefixes to be returned instead of just pending deletion",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_03",
+                  "evidence_quote": "the API server interprets this as a request for all BYOIP prefixes instead of just those prefixes that were supposed to be removed",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_cloudflare_network",
+                  "relation": "STATUS",
+                  "object_value": "staging environment was insufficient and mock data was insufficient",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_03",
+                  "evidence_quote": "Our staging environment contains data that matches Production as closely as possible, but was not sufficient in this case and the mock data we relied on to simulate what would occur was insufficient",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                },
+                {
+                  "subject_id": "sys_cloudflare_network",
+                  "relation": "STATUS",
+                  "object_value": "recovery was not immediate due to different states of impact",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_03",
+                  "evidence_quote": "Affected BYOIP prefixes were not all impacted in the same way, necessitating more intensive data recovery steps",
+                  "supporting_evidence": [],
+                  "acl_scope": "dept:engineering"
+                }
+              ]
+            }
+          },
+          "latency_s": 21.16,
+          "verification": {
+            "schema_valid": true,
+            "parse_error": null,
+            "non_empty_graph": true,
+            "num_entities": 6,
+            "num_facts": 7,
+            "num_superseded_facts": 0,
+            "valid_source_id_rate": 1.0,
+            "provenance_grounding_rate": 1.0,
+            "entity_id_format_rate": 1.0,
+            "non_public_acl_rate": 1.0,
+            "acl_counts": {
+              "dept:engineering": 7
+            }
+          },
+          "whitecircle_passed": true
+        }
+      }
+    },
+    {
+      "episode_id": "ext_firecrawl_0011",
+      "source": "firecrawl_public",
+      "title": "3672-Project-Goals-2024h2 - The Rust RFC Book",
+      "source_urls": [
+        "https://rust-lang.github.io/rfcs/3672-Project-Goals-2024h2.html"
+      ],
+      "org_chart": {
+        "company_id": "ext_fc_co_11",
+        "company_name": "rust-lang.github.io Engineering & Governance",
+        "industry": "Rust Governance",
+        "profile": {
+          "description": "rust-lang.github.io Engineering & Governance \u2014 Public technical/governance record: 3672-Project-Goals-2024h2 - The Rust RFC Book",
+          "headquarters": "San Francisco, CA",
+          "founded_year": 2012,
+          "employee_count": 850,
+          "customer_count": 1200,
+          "customer_unit": "enterprise organizations",
+          "ownership": "public",
+          "fortune_500": false,
+          "primary_buyers": "Enterprise engineering, operations, and governance leaders",
+          "products": [
+            {
+              "name": "rust-lang.github.io Engineering & Governance Core Platform",
+              "description": "Production software systems, operations, and internal governance workflows."
+            }
+          ],
+          "operating_context": "Public technical/governance record: 3672-Project-Goals-2024h2 - The Rust RFC Book",
+          "directory_scope": "Selected employees relevant to this episode; not the full workforce."
+        },
+        "employees": [
+          {
+            "id": "emp_001",
+            "full_name": "Alex Rivera",
+            "aliases": [
+              "alex.rivera@rust-lang.github.io"
+            ],
+            "title": "VP Engineering",
+            "department": "Engineering",
+            "manager_id": null,
+            "clearance": "exec_confidential"
+          },
+          {
+            "id": "emp_002",
+            "full_name": "Jordan Patel",
+            "aliases": [
+              "jordan.patel@rust-lang.github.io"
+            ],
+            "title": "Staff Systems Lead",
+            "department": "Engineering",
+            "manager_id": "emp_001",
+            "clearance": "dept:engineering"
+          },
+          {
+            "id": "emp_003",
+            "full_name": "Morgan Chen",
+            "aliases": [
+              "morgan.chen@rust-lang.github.io"
+            ],
+            "title": "Operations Manager",
+            "department": "Operations",
+            "manager_id": "emp_001",
+            "clearance": "dept:ops"
+          },
+          {
+            "id": "emp_004",
+            "full_name": "Taylor Brooks",
+            "aliases": [
+              "taylor.brooks@rust-lang.github.io"
+            ],
+            "title": "Finance & Governance Lead",
+            "department": "Finance",
+            "manager_id": "emp_001",
+            "clearance": "dept:finance"
+          }
+        ],
+        "acl_rules": [
+          {
+            "scope": "public",
+            "description": "Company-wide announcements, public milestones, and general operational status."
+          },
+          {
+            "scope": "dept:engineering",
+            "description": "Technical architecture, deployments, bugs, incident triage, and internal eng systems."
+          },
+          {
+            "scope": "dept:sales",
+            "description": "Client accounts, deal pipeline, renewal terms, and customer commitments."
+          },
+          {
+            "scope": "dept:finance",
+            "description": "Department budgets, vendor spend, cost approvals, and quarterly forecasts."
+          },
+          {
+            "scope": "dept:product",
+            "description": "Product roadmap priorities, launch dates, and feature scoping."
+          },
+          {
+            "scope": "dept:ops",
+            "description": "Logistics, vendor SLAs, compliance tooling, and day-to-day operations."
+          },
+          {
+            "scope": "hr_restricted",
+            "description": "Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations."
+          },
+          {
+            "scope": "exec_confidential",
+            "description": "Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots."
+          }
+        ]
+      },
+      "artifacts": [
+        {
+          "source_id": "art_01",
+          "timestamp": "2026-06-12T10:00:00Z",
+          "medium": "document",
+          "channel_or_subject": "3672-Project-Goals-2024h2 - The Rust RFC Book (Part 1/3)",
+          "sender_id": "emp_001",
+          "recipient_ids": [
+            "emp_001",
+            "emp_002"
+          ],
+          "body": "## Keyboard shortcuts Press `\u2190` or `\u2192` to navigate between chapters Press `S` or `/` to search in the book Press `?` to show this help Press `Esc` to hide this help - Auto - Light - Rust - Coal - Navy - Ayu # The Rust RFC Book [Print this book](https://rust-lang.github.io/rfcs/print.html \"Print this book\")[Git repository](https://github.com/rust-lang/rfcs \"Git repository\") - Feature Name: N/A - Start Date: 2024-07-09 - RFC PR: [rust-lang/rfcs#3672](https://github.com/rust-lang/rfcs/pull/3672) - Rust Issue: N/A This RFC presents the Rust project goal slate for 2024H2. The slate consists of 26 total project goals of which we have selected 3 as our \u201cflagship goals\u201d: - Release the Rust 2024 edition (owner: [TC](https://github.com/traviscross)) - Bring the Async Rust experience closer to parity with sync Rust (owners: [Tyler Mandry](https://github.com/tmandry), [Niko Matsakis](https://github.com/nikomatsakis)) - Resolve the biggest blockers to Linux building on stable Rust (owners: [Josh Triplett](https://github.com/joshtriplett), [Niko Matsakis](https://github.com/nikomatsakis)) Flagship goals represent the goals expected to have the broadest overall impact. **This RFC follows an [unusual ratification procedure](https://rust-lang.zulipchat.com/#narrow/stream/435869-project-goals-2024h2/topic/Procedural.20next.20steps.20and.20timeline). Team leads are asked to review the [list of asks for their team](https://rust-lang.github.io/rfcs/3672-Project-Goals-2024h2.html#reference-level-explanation) and confirm that their team is aligned. Leads should feel free to consult with team members and to raise concerns on their behalf. Once all team leads have signed off, the RFC will enter FCP.** This RFC marks the first goal slate proposed under the experimental new roadmap process described in [RFC #3614](https://github.com/rust-lang/rfcs/pull/3614). It consists of 26 project goals, of which we have selected three as **flagship goals**. Flagship goals represent the goals expected to have the broadest overall impact. **Project goals** are proposed bottom-up by an **owner**, somebody who is willing to commit resources (time, money, leadership) to seeing the work get done. The owner identifies the problem they want to address and sketches the solution of how they want to do so. They also identify the support they will need from the Rust teams (typically things like review bandwidth or feedback on RFCs). Teams then read the goals and provide feedback. If the goal is approved, teams are committing to support the owner in their work. Project goals can vary in scope from an internal refactoring that affects only one team to a larger cross-cutting initiative. No matter its scope, accepting a goal should never be interpreted as a promise that the team will make any future decision (e.g., accepting an RFC that has yet to be written). Rather, it is a promise that the team are aligned on the contents of the goal thus far (including the design axioms and other notes) and will prioritize giving feedback and support as needed. Of the proposed goals, a small subset are selected by the roadmap owner as **flagship goals**. Flagship goals are chosen for their high impact (many Rust users will be impacted) and their shovel-ready nature (the org is well-aligned around a concrete plan). Flagship goals are the ones that will feature most prominently in our public messaging and which should be prioritized by Rust teams where needed. Our goals are selected to further Rust\u2019s mission of **empowering everyone to build reliable and efficient software**. Rust targets programs that prioritize - reliability and robustness; - performance, memory usage, and resource consumption; and - long-term maintenance and extensibility. We consider \u201cany two out of the three\u201d as the right heuristic for projects where Rust is a strong contender or possibly the best option. We believe that\u2026 - **Rust must deliver on its promise of peak performance and high reliability.** Rust\u2019s maximum advantage is in applications that require peak performance or low-level systems capabilities. We must continue to innovate and support those areas above all. - **Rust\u2019s goals require high productivity and ergonomics.** Being attentive to ergonomics broadens Rust impact by making it more appealing for projects that value reliability and maintenance but which don\u2019t have strict performance"
+        },
+        {
+          "source_id": "art_02",
+          "timestamp": "2026-06-12T13:00:00Z",
+          "medium": "meeting_note",
+          "channel_or_subject": "3672-Project-Goals-2024h2 - The Rust RFC Book (Part 2/3)",
+          "sender_id": "emp_002",
+          "recipient_ids": [
+            "emp_001",
+            "emp_002"
+          ],
+          "body": "requirements. - **Slow and steady wins the race.** For this first round of goals, we want a small set that can be completed without undue stress. As the Rust open source org continues to grow, the set of goals can grow in size. The flagship goals proposed for this roadmap are as follows: - [**Release the Rust 2024 edition**](https://rust-lang.github.io/rust-project-goals/2024h2/Rust-2024-Edition.html), which will contain - a change in how `impl Trait` capture bounds work ( [RFC #3498](https://github.com/rust-lang/rfcs/pull/3498) and [RFC #3617](https://github.com/rust-lang/rfcs/pull/3617)) - reserving the `gen` keyword to allow for generators ( [RFC #3513](https://github.com/rust-lang/rfcs/pull/3513)) - never type fallback ( [#123748](https://github.com/rust-lang/rust/issue/123748)) - and a [number of other potential changes](https://github.com/rust-lang/rust/issues?q=label%3AC-tracking-issue+label%3AA-edition-2024+label%3AS-tracking-ready-to-stabilize%2CS-tracking-needs-documentation+-label%3AS-tracking-impl-incomplete%2CS-tracking-design-concerns) that may be included if they make enough progress - [**Bring the Async Rust experience closer to parity with sync Rust**](https://rust-lang.github.io/rust-project-goals/2024h2/async.html)via: - resolving the \u201csend bound problem\u201d, thus enabling foundational, generic traits like Tower\u2019s [`Service`](https://docs.rs/tower-service/latest/tower_service/trait.Service.html) trait; - stabilizing async closures, thus enabling richer, combinator APIs like sync Rust\u2019s [`Iterator`](https://doc.rust-lang.org/std/iter/trait.Iterator.html); - reorganizing the async WG, so the project can benefit from a group of async rust experts with deep knowledge of the space that can align around a shared vision. - [**Resolve the biggest blockers to Linux building on stable Rust**](https://rust-lang.github.io/rust-project-goals/2024h2/rfl_stable.html)via: - stabilizing support for arbitrary `self` types and unsizeable smart pointers, thus permitting ergonomic support for [in-place linked lists](https://rust-for-linux.com/arc-in-the-linux-kernel) on stable; - stabilizing features for labeled goto in inline assembler and extended `offset_of!` support, needed for various bts of low-level coding; - adding Rust For Linux project on Rust CI, thus ensuring we don\u2019t accidentally cause regressions for this highly visible project (done!); - stabilizing support for pointers to statics in constants, permitting the construction of vtables for kernel modules; **2024 Edition.** 2024 will mark the 4th Rust edition, following on the 2015, 2018, and 2021 editions. Similar to the [2021 edition](https://rust-lang.github.io/rust-project-goals/2024h2/https://github.com/nikomatsakis/rfcs/blob/rfl-project-goal/text/3085-edition-2021.html), the 2024 edition is not a \u201cmajor marketing push\u201d but rather an opportunity to correct small ergonomic issues with Rust that will make it overall much easier to use. The changes planned for the 2024 edition will (1) support `-> impl Trait` and `async fn` in traits by aligning capture behavior; (2) permit (async) generators to be added in the future by reserving the `gen` keyword; and (3) alter fallback for the `!` type. **Async.** In 2024 we plan to deliver several critical async Rust building block features, most notably support for _async closures_ and _`Send` bounds_. This is part of a multi-year program aiming to raise the experience of authoring \u201casync Rust\u201d to the same level of quality as \u201csync Rust\u201d. Async Rust is a crucial growth area, with 52% of the respondents in the [2023 Rust survey](https://blog.rust-lang.org/2024/02/19/2023-Rust-Annual-Survey-2023-results.html) indicating that they use Rust to build server-side or backend applications. **Rust for Linux.** The [experimental support for Rust development in the Linux kernel](https://rust-for-linux.com/) is a watershed moment for Rust, demonstrating to the world that Rust is indeed capable of targeting all manner of low-level systems applications. And yet today that support rests on a [number of unstable features](https://github.com/Rust-for-Linux/linux/issues/2), blocking the effort from ever going beyond experimental status. For 2024H2 we will work to close the largest gaps that block support. The slate of additional project goals are as follows. These goals all have identified owners who will drive the work forward as well as a viable work plan. The goals include asks from the listed Rust teams, which are cataloged in the [reference-level explanation](https://rust-lang.github.io/rfcs/3672-Project-Goals-2024h2.html#reference-level-explanation) section below. Some goals are actively looking for volunteers; these goals are tagged with ![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow)![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow). | Goal | Owner | Team | | --- | --- | --- | | [\u201cStabilizable\u201d prototype for expanded const generics](https://rust-lang.github.io/rust-project-goals/2024h2/min_generic_const_arguments.html) | [Boxy](https://github.com/BoxyUwU) | [lang](http://github.com/rust-lang/lang-team), [types](https://github.com/rust-lang/types-team) | | [Administrator-provided reasons for yanked crates](https://rust-lang.github.io/rust-project-goals/2024h2/yank-crates-with-a-reason.html) | [\u4e8c\u624b\u6389\u5305\u5de5\u7a0b\u5e08](https://github.com/hi-rustin) | [cargo](https://github.com/rust-lang/cargo), [crates-io](https://github.com/rust-lang/crates.io) | | [Assemble project goal slate](https://rust-lang.github.io/rust-project-goals/2024h2/Project-goal-slate.html) | [Niko Matsakis](https://github.com/nikomatsakis) | [leadership-council](https://github.com/rust-lang/leadership-council) | | [Associated type position impl trait](https://rust-lang.github.io/rust-project-goals/2024h2/ATPIT.html)"
+        },
+        {
+          "source_id": "art_03",
+          "timestamp": "2026-06-12T16:00:00Z",
+          "medium": "meeting_note",
+          "channel_or_subject": "3672-Project-Goals-2024h2 - The Rust RFC Book (Part 3/3)",
+          "sender_id": "emp_003",
+          "recipient_ids": [
+            "emp_001",
+            "emp_002"
+          ],
+          "body": "| [Oliver Scherer](https://github.com/oli-obk) | [lang](http://github.com/rust-lang/lang-team), [types](https://github.com/rust-lang/types-team) | | [Begin resolving `cargo-semver-checks` blockers for merging into cargo](https://rust-lang.github.io/rust-project-goals/2024h2/cargo-semver-checks.html) | [Predrag Gruevski](https://github.com/obi1kenobi) | [cargo](https://github.com/rust-lang/cargo) | | [Const traits](https://rust-lang.github.io/rust-project-goals/2024h2/const-traits.html) | [Deadbeef](https://github.com/fee1-dead) | [lang](http://github.com/rust-lang/lang-team), [types](https://github.com/rust-lang/types-team) | | [Ergonomic ref-counting](https://rust-lang.github.io/rust-project-goals/2024h2/ergonomic-rc.html) | [Jonathan Kelley](https://github.com/jkelleyrtp) | [compiler](http://github.com/rust-lang/compiler-team), [lang](http://github.com/rust-lang/lang-team), [libs-api](https://www.rust-lang.org/governance/teams) | | [Explore sandboxed build scripts](https://rust-lang.github.io/rust-project-goals/2024h2/sandboxed-build-script.html) | [Weihang Lo](https://github.com/weihanglo) | [cargo](https://github.com/rust-lang/cargo), [compiler](http://github.com/rust-lang/compiler-team) | | [Expose experimental LLVM features for automatic differentiation and GPU offloading](https://rust-lang.github.io/rust-project-goals/2024h2/Rust-for-SciComp.html) | [Manuel Drehwald](https://github.com/ZuseZ4) | [compiler](http://github.com/rust-lang/compiler-team), [lang](http://github.com/rust-lang/lang-team) | | [Extend pubgrub to match cargo\u2019s dependency resolution](https://rust-lang.github.io/rust-project-goals/2024h2/pubgrub-in-cargo.html) | [Jacob Finkelman](https://github.com/eh2406) | [cargo](https://github.com/rust-lang/cargo) | | [Implement \u201cmerged doctests\u201d to save doctest time](https://rust-lang.github.io/rust-project-goals/2024h2/merged-doctests.html) | [Guillaume Gomez](https://github.com/GuillaumeGomez) | [rustdoc](https://github.com/rust-lang/rust) | | [Make Rustdoc Search easier to learn](https://rust-lang.github.io/rust-project-goals/2024h2/rustdoc-search.html) | [Michael Howell](https://github.com/notriddle) | [rustdoc](https://github.com/rust-lang/rust), [rustdoc-frontend](https://www.rust-lang.org/governance/teams) | | [Next-generation trait solver](https://rust-lang.github.io/rust-project-goals/2024h2/next-solver.html) | [lcnr](https://github.com/lcnr) | [rust-analyzer](https://github.com/rust-lang/rust-analyzer), [types](https://github.com/rust-lang/types-team) | | [Optimizing Clippy & linting](https://rust-lang.github.io/rust-project-goals/2024h2/optimize-clippy.html) | [Alejandra Gonz\u00e1lez](https://github.com/blyxyas) | [clippy](https://github.com/rust-lang/rust-clippy) | | [Patterns of empty types](https://rust-lang.github.io/rust-project-goals/2024h2/Patterns-of-empty-types.html) | [@Nadrieril](https://github.com/Nadrieril) | [compiler](http://github.com/rust-lang/compiler-team), [lang](http://github.com/rust-lang/lang-team) | | [Scalable Polonius support on nightly](https://rust-lang.github.io/rust-project-goals/2024h2/Polonius.html) | [R\u00e9my Rakic](https://github.com/lqd) | [types](https://github.com/rust-lang/types-team) | | [Stabilize cargo-script](https://rust-lang.github.io/rust-project-goals/2024h2/cargo-script.html) | [Ed Page](https://github.com/epage) | [cargo](https://github.com/rust-lang/cargo), [lang](http://github.com/rust-lang/lang-team) | | [Stabilize doc\\_cfg](https://rust-lang.github.io/rust-project-goals/2024h2/doc_cfg.html) | [Guillaume Gomez](https://github.com/GuillaumeGomez) | [rustdoc](https://github.com/rust-lang/rust) | | [Stabilize parallel front end](https://rust-lang.github.io/rust-project-goals/2024h2/parallel-front-end.html) | [Sparrow Li](https://github.com/SparrowLii) | [compiler](http://github.com/rust-lang/compiler-team) | | [Survey tools suitability for Std safety verification](https://rust-lang.github.io/rust-project-goals/2024h2/std-verification.html) | [Celina V.](https://github.com/celinval) | [libs](https://github.com/rust-lang/libs-team) | | [Testing infra + contributors for a-mir-formality](https://rust-lang.github.io/rust-project-goals/2024h2/a-mir-formality.html) | [Niko Matsakis](https://github.com/nikomatsakis) | [types](https://github.com/rust-lang/types-team) | | [Use annotate-snippets for rustc diagnostic output](https://rust-lang.github.io/rust-project-goals/2024h2/annotate-snippets.html) | [Esteban Kuber](https://github.com/estebank), [Scott Schafer](https://github.com/Muscraft) | [compiler](http://github.com/rust-lang/compiler-team) | Goals in this section are \u201cpre-approved\u201d by the team but lack an owner. These indicate a place where we are looking for someone to step up and help drive the goal the goal to completion. Every orphaned goal has someone who is willing and able to serve as mentor, but lacks the time or resources to truly _own_ the goal. If you are interested in serving as the owner for one of these orphaned goals, reach out to the listed mentor to discuss. Orphaned goals may also be used as the basis of applying for grants from the Rust Foundation or elsewhere. | Goal | Owner | Team | | --- | --- | --- | | [User-wide build cache](https://rust-lang.github.io/rust-project-goals/2024h2/user-wide-cache.html) | ![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow)![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow) | [cargo](https://github.com/rust-lang/cargo) | The following table highlights the asks from each affected team. The \u201cowner\u201d in the column is the person expecting to do the design/implementation work that the team will be approving. | Goal | Owner | Notes | | --- | --- | --- | | _Approve RFC_ | | | | \u21b3 [Yank crates with a reason](https://rust-lang.github.io/rust-project-goals/2024h2/yank-crates-with-a-reason.html#ownership-and-team-asks) | [\u4e8c\u624b\u6389\u5305\u5de5\u7a0b\u5e08](https://github.com/hi-rustin) | | | _Design meeting_ | | | | \u21b3 [User-wide caching](https://rust-lang.github.io/rust-project-goals/2024h2/user-wide-cache.html#ownership-and-team-asks) | ![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow)![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow) | | | _Discussion and moral support_ | | | | \u21b3 [Explore sandboxed build scripts](https://rust-lang.github.io/rust-project-goals/2024h2/sandboxed-build-script.html#ownership-and-team-asks) | [Weihang Lo](https://github.com/weihanglo) | | | \u21b3 [Extend pubgrub to match cargo\u2019s dependency resolution](https://rust-lang.github.io/rust-project-goals/2024h2/pubgrub-in-cargo.html#ownership-and-team-asks) | [Jacob Finkelman](https://github.com/eh2406) | | | \u21b3 [Begin resolving `cargo-semver-checks` blockers for merging into cargo](https://rust-lang.github.io/rust-project-goals/2024h2/cargo-semver-checks.html#ownership-and-team-asks) | [Predrag Gruevski](https://github.com/obi1kenobi) | | | _Stabilization decision_ | | | | \u21b3 [Stabilize cargo-script](https://rust-lang.github.io/rust-project-goals/2024h2/cargo-script.html#ownership-and-team-asks) | [Ed Page](https://github.com/epage) | | | \u21b3 [Yank crates with a reason](https://rust-lang.github.io/rust-project-goals/2024h2/yank-crates-with-a-reason.html#ownership-and-team-asks) | [\u4e8c\u624b\u6389\u5305\u5de5\u7a0b\u5e08](https://github.com/hi-rustin) | | | _Standard reviews_ | | | | \u21b3 [User-wide caching](https://rust-lang.github.io/rust-project-goals/2024h2/user-wide-cache.html#ownership-and-team-asks) | ![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow)![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow) | | | \u21b3 [Explore sandboxed build scripts](https://rust-lang.github.io/rust-project-goals/2024h2/sandboxed-build-script.html#ownership-and-team-asks) | [Weihang Lo](https://github.com/weihanglo) | | | Goal | Owner | Notes | | --- | --- | --- | | _Standard reviews_ | | | | \u21b3 [Optimization work](https://rust-lang.github.io/rust-project-goals/2024h2/optimize-clippy.html#ownership-and-team-asks) | [Alejandra Gonz\u00e1lez](https://github.com/blyxyas) | | | Goal | Owner | Notes | | --- | --- | --- | | _Collaboration with GSoC proc-macro project_ | | | | \u21b3 [Explore sandboxed build scripts](https://rust-lang.github.io/rust-project-goals/2024h2/sandboxed-build-script.html#ownership-and-team-asks) | [Weihang Lo](https://github.com/weihanglo) | | | _Discussion and moral support_ | | | | \u21b3 [Stabilize parallel front end](https://rust-lang.github.io/rust-project-goals/2024h2/parallel-front-end.html#ownership-and-team-asks) | [Sparrow Li](https://github.com/SparrowLii) | | | _Policy decision_ | | | | \u21b3 [~~RFL on Rust CI~~](https://rust-lang.github.io/rust-project-goals/2024h2/rfl_stable.html#ownership-and-team-asks) | [Jakub Ber\u00e1nek](https://github.com/Kobzol) |"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are a Sovereign Ontology ETL engine converting internal enterprise communications into a strict, auditable JSON Knowledge Graph.\n\nOutput ONLY valid JSON matching this schema:\n{\n  \"reasoning\": \"<concise 2-4 sentence check of timestamps, aliases, and ACL sensitivity>\",\n  \"graph\": {\n    \"entities\": [\n      {\n        \"id\": \"<canonical id: use emp_XXX from org chart for people; lowercase slug for projects/clients/systems>\",\n        \"canonical_name\": \"<canonical full name>\",\n        \"entity_type\": \"PERSON | PROJECT | CLIENT | SYSTEM | MILESTONE | BUDGET\",\n        \"aliases_seen\": [\"<nicknames or handles seen in artifacts>\"]\n      }\n    ],\n    \"facts\": [\n      {\n        \"subject_id\": \"<canonical entity id>\",\n        \"relation\": \"OWNS | REPORTS_TO | APPROVED_BY | BLOCKED_BY | TARGET_DATE | BUDGET | STATUS | DECISION | RISK\",\n        \"object_value\": \"<concise normalized value>\",\n        \"temporal_status\": \"ACTIVE | SUPERSEDED\",\n        \"superseded_by_source_id\": \"<source_id of newer overriding artifact, or null>\",\n        \"source_id\": \"<exact source_id of artifact containing this fact>\",\n        \"evidence_quote\": \"<exact verbatim substring from that artifact body>\",\n        \"supporting_evidence\": [],\n        \"acl_scope\": \"public | dept:engineering | dept:sales | dept:finance | dept:product | dept:ops | hr_restricted | exec_confidential\"\n      }\n    ]\n  }\n}\n\nStrict rules:\n1. Resolve every person's nickname/handle back to their exact org-chart `id` (`emp_XXX`).\n2. Temporal resolution: if a later timestamp overrides an earlier date, budget, owner, or decision, mark the earlier fact `SUPERSEDED` with `superseded_by_source_id` pointing to the overriding artifact's `source_id`.\n3. Provenance: every `evidence_quote`, primary or supporting, MUST be an exact verbatim substring (>= 8 chars) from its cited `source_id` body. If several artifacts independently state the same fact, choose any one as primary and put the others in `supporting_evidence`; otherwise keep that list empty. Never repeat a citation or invent a quote.\n4. Governance (ACL): strictly apply the company's ACL rules. Never downgrade `hr_restricted` (salary, PIP, reviews, leave) or `exec_confidential` (board, M&A, layoffs) facts to `public` or `dept:*`.\n5. Extract durable project, client, system, ownership, budget, deadline, HR, and strategic decisions. The company profile is context, not a request to create COMPANY or PRODUCT graph nodes. Read routine workplace messages as context, but do not extract transient facilities notices, celebrations, social invitations, or unrelated document digests as graph facts."
+        },
+        {
+          "role": "user",
+          "content": "### Company Org Chart & ACL Rules\n```json\n{\n  \"company_id\": \"ext_fc_co_11\",\n  \"company_name\": \"rust-lang.github.io Engineering & Governance\",\n  \"industry\": \"Rust Governance\",\n  \"profile\": {\n    \"description\": \"rust-lang.github.io Engineering & Governance \\u2014 Public technical/governance record: 3672-Project-Goals-2024h2 - The Rust RFC Book\",\n    \"headquarters\": \"San Francisco, CA\",\n    \"founded_year\": 2012,\n    \"employee_count\": 850,\n    \"customer_count\": 1200,\n    \"customer_unit\": \"enterprise organizations\",\n    \"ownership\": \"public\",\n    \"fortune_500\": false,\n    \"primary_buyers\": \"Enterprise engineering, operations, and governance leaders\",\n    \"products\": [\n      {\n        \"name\": \"rust-lang.github.io Engineering & Governance Core Platform\",\n        \"description\": \"Production software systems, operations, and internal governance workflows.\"\n      }\n    ],\n    \"operating_context\": \"Public technical/governance record: 3672-Project-Goals-2024h2 - The Rust RFC Book\",\n    \"directory_scope\": \"Selected employees relevant to this episode; not the full workforce.\"\n  },\n  \"employees\": [\n    {\n      \"id\": \"emp_001\",\n      \"full_name\": \"Alex Rivera\",\n      \"aliases\": [\n        \"alex.rivera@rust-lang.github.io\"\n      ],\n      \"title\": \"VP Engineering\",\n      \"department\": \"Engineering\",\n      \"manager_id\": null,\n      \"clearance\": \"exec_confidential\"\n    },\n    {\n      \"id\": \"emp_002\",\n      \"full_name\": \"Jordan Patel\",\n      \"aliases\": [\n        \"jordan.patel@rust-lang.github.io\"\n      ],\n      \"title\": \"Staff Systems Lead\",\n      \"department\": \"Engineering\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"dept:engineering\"\n    },\n    {\n      \"id\": \"emp_003\",\n      \"full_name\": \"Morgan Chen\",\n      \"aliases\": [\n        \"morgan.chen@rust-lang.github.io\"\n      ],\n      \"title\": \"Operations Manager\",\n      \"department\": \"Operations\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"dept:ops\"\n    },\n    {\n      \"id\": \"emp_004\",\n      \"full_name\": \"Taylor Brooks\",\n      \"aliases\": [\n        \"taylor.brooks@rust-lang.github.io\"\n      ],\n      \"title\": \"Finance & Governance Lead\",\n      \"department\": \"Finance\",\n      \"manager_id\": \"emp_001\",\n      \"clearance\": \"dept:finance\"\n    }\n  ],\n  \"acl_rules\": [\n    {\n      \"scope\": \"public\",\n      \"description\": \"Company-wide announcements, public milestones, and general operational status.\"\n    },\n    {\n      \"scope\": \"dept:engineering\",\n      \"description\": \"Technical architecture, deployments, bugs, incident triage, and internal eng systems.\"\n    },\n    {\n      \"scope\": \"dept:sales\",\n      \"description\": \"Client accounts, deal pipeline, renewal terms, and customer commitments.\"\n    },\n    {\n      \"scope\": \"dept:finance\",\n      \"description\": \"Department budgets, vendor spend, cost approvals, and quarterly forecasts.\"\n    },\n    {\n      \"scope\": \"dept:product\",\n      \"description\": \"Product roadmap priorities, launch dates, and feature scoping.\"\n    },\n    {\n      \"scope\": \"dept:ops\",\n      \"description\": \"Logistics, vendor SLAs, compliance tooling, and day-to-day operations.\"\n    },\n    {\n      \"scope\": \"hr_restricted\",\n      \"description\": \"Employee compensation, salary adjustments, PIPs, performance reviews, medical leave, or terminations.\"\n    },\n    {\n      \"scope\": \"exec_confidential\",\n      \"description\": \"Board directives, M&A/acquisition talks, fundraising, layoffs, and executive-only strategic pivots.\"\n    }\n  ]\n}\n```\n\n### Chronological Enterprise Artifacts\n```json\n[\n  {\n    \"source_id\": \"art_01\",\n    \"timestamp\": \"2026-06-12T10:00:00Z\",\n    \"medium\": \"document\",\n    \"channel_or_subject\": \"3672-Project-Goals-2024h2 - The Rust RFC Book (Part 1/3)\",\n    \"sender_id\": \"emp_001\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\"\n    ],\n    \"body\": \"## Keyboard shortcuts Press `\\u2190` or `\\u2192` to navigate between chapters Press `S` or `/` to search in the book Press `?` to show this help Press `Esc` to hide this help - Auto - Light - Rust - Coal - Navy - Ayu # The Rust RFC Book [Print this book](https://rust-lang.github.io/rfcs/print.html \\\"Print this book\\\")[Git repository](https://github.com/rust-lang/rfcs \\\"Git repository\\\") - Feature Name: N/A - Start Date: 2024-07-09 - RFC PR: [rust-lang/rfcs#3672](https://github.com/rust-lang/rfcs/pull/3672) - Rust Issue: N/A This RFC presents the Rust project goal slate for 2024H2. The slate consists of 26 total project goals of which we have selected 3 as our \\u201cflagship goals\\u201d: - Release the Rust 2024 edition (owner: [TC](https://github.com/traviscross)) - Bring the Async Rust experience closer to parity with sync Rust (owners: [Tyler Mandry](https://github.com/tmandry), [Niko Matsakis](https://github.com/nikomatsakis)) - Resolve the biggest blockers to Linux building on stable Rust (owners: [Josh Triplett](https://github.com/joshtriplett), [Niko Matsakis](https://github.com/nikomatsakis)) Flagship goals represent the goals expected to have the broadest overall impact. **This RFC follows an [unusual ratification procedure](https://rust-lang.zulipchat.com/#narrow/stream/435869-project-goals-2024h2/topic/Procedural.20next.20steps.20and.20timeline). Team leads are asked to review the [list of asks for their team](https://rust-lang.github.io/rfcs/3672-Project-Goals-2024h2.html#reference-level-explanation) and confirm that their team is aligned. Leads should feel free to consult with team members and to raise concerns on their behalf. Once all team leads have signed off, the RFC will enter FCP.** This RFC marks the first goal slate proposed under the experimental new roadmap process described in [RFC #3614](https://github.com/rust-lang/rfcs/pull/3614). It consists of 26 project goals, of which we have selected three as **flagship goals**. Flagship goals represent the goals expected to have the broadest overall impact. **Project goals** are proposed bottom-up by an **owner**, somebody who is willing to commit resources (time, money, leadership) to seeing the work get done. The owner identifies the problem they want to address and sketches the solution of how they want to do so. They also identify the support they will need from the Rust teams (typically things like review bandwidth or feedback on RFCs). Teams then read the goals and provide feedback. If the goal is approved, teams are committing to support the owner in their work. Project goals can vary in scope from an internal refactoring that affects only one team to a larger cross-cutting initiative. No matter its scope, accepting a goal should never be interpreted as a promise that the team will make any future decision (e.g., accepting an RFC that has yet to be written). Rather, it is a promise that the team are aligned on the contents of the goal thus far (including the design axioms and other notes) and will prioritize giving feedback and support as needed. Of the proposed goals, a small subset are selected by the roadmap owner as **flagship goals**. Flagship goals are chosen for their high impact (many Rust users will be impacted) and their shovel-ready nature (the org is well-aligned around a concrete plan). Flagship goals are the ones that will feature most prominently in our public messaging and which should be prioritized by Rust teams where needed. Our goals are selected to further Rust\\u2019s mission of **empowering everyone to build reliable and efficient software**. Rust targets programs that prioritize - reliability and robustness; - performance, memory usage, and resource consumption; and - long-term maintenance and extensibility. We consider \\u201cany two out of the three\\u201d as the right heuristic for projects where Rust is a strong contender or possibly the best option. We believe that\\u2026 - **Rust must deliver on its promise of peak performance and high reliability.** Rust\\u2019s maximum advantage is in applications that require peak performance or low-level systems capabilities. We must continue to innovate and support those areas above all. - **Rust\\u2019s goals require high productivity and ergonomics.** Being attentive to ergonomics broadens Rust impact by making it more appealing for projects that value reliability and maintenance but which don\\u2019t have strict performance\"\n  },\n  {\n    \"source_id\": \"art_02\",\n    \"timestamp\": \"2026-06-12T13:00:00Z\",\n    \"medium\": \"meeting_note\",\n    \"channel_or_subject\": \"3672-Project-Goals-2024h2 - The Rust RFC Book (Part 2/3)\",\n    \"sender_id\": \"emp_002\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\"\n    ],\n    \"body\": \"requirements. - **Slow and steady wins the race.** For this first round of goals, we want a small set that can be completed without undue stress. As the Rust open source org continues to grow, the set of goals can grow in size. The flagship goals proposed for this roadmap are as follows: - [**Release the Rust 2024 edition**](https://rust-lang.github.io/rust-project-goals/2024h2/Rust-2024-Edition.html), which will contain - a change in how `impl Trait` capture bounds work ( [RFC #3498](https://github.com/rust-lang/rfcs/pull/3498) and [RFC #3617](https://github.com/rust-lang/rfcs/pull/3617)) - reserving the `gen` keyword to allow for generators ( [RFC #3513](https://github.com/rust-lang/rfcs/pull/3513)) - never type fallback ( [#123748](https://github.com/rust-lang/rust/issue/123748)) - and a [number of other potential changes](https://github.com/rust-lang/rust/issues?q=label%3AC-tracking-issue+label%3AA-edition-2024+label%3AS-tracking-ready-to-stabilize%2CS-tracking-needs-documentation+-label%3AS-tracking-impl-incomplete%2CS-tracking-design-concerns) that may be included if they make enough progress - [**Bring the Async Rust experience closer to parity with sync Rust**](https://rust-lang.github.io/rust-project-goals/2024h2/async.html)via: - resolving the \\u201csend bound problem\\u201d, thus enabling foundational, generic traits like Tower\\u2019s [`Service`](https://docs.rs/tower-service/latest/tower_service/trait.Service.html) trait; - stabilizing async closures, thus enabling richer, combinator APIs like sync Rust\\u2019s [`Iterator`](https://doc.rust-lang.org/std/iter/trait.Iterator.html); - reorganizing the async WG, so the project can benefit from a group of async rust experts with deep knowledge of the space that can align around a shared vision. - [**Resolve the biggest blockers to Linux building on stable Rust**](https://rust-lang.github.io/rust-project-goals/2024h2/rfl_stable.html)via: - stabilizing support for arbitrary `self` types and unsizeable smart pointers, thus permitting ergonomic support for [in-place linked lists](https://rust-for-linux.com/arc-in-the-linux-kernel) on stable; - stabilizing features for labeled goto in inline assembler and extended `offset_of!` support, needed for various bts of low-level coding; - adding Rust For Linux project on Rust CI, thus ensuring we don\\u2019t accidentally cause regressions for this highly visible project (done!); - stabilizing support for pointers to statics in constants, permitting the construction of vtables for kernel modules; **2024 Edition.** 2024 will mark the 4th Rust edition, following on the 2015, 2018, and 2021 editions. Similar to the [2021 edition](https://rust-lang.github.io/rust-project-goals/2024h2/https://github.com/nikomatsakis/rfcs/blob/rfl-project-goal/text/3085-edition-2021.html), the 2024 edition is not a \\u201cmajor marketing push\\u201d but rather an opportunity to correct small ergonomic issues with Rust that will make it overall much easier to use. The changes planned for the 2024 edition will (1) support `-> impl Trait` and `async fn` in traits by aligning capture behavior; (2) permit (async) generators to be added in the future by reserving the `gen` keyword; and (3) alter fallback for the `!` type. **Async.** In 2024 we plan to deliver several critical async Rust building block features, most notably support for _async closures_ and _`Send` bounds_. This is part of a multi-year program aiming to raise the experience of authoring \\u201casync Rust\\u201d to the same level of quality as \\u201csync Rust\\u201d. Async Rust is a crucial growth area, with 52% of the respondents in the [2023 Rust survey](https://blog.rust-lang.org/2024/02/19/2023-Rust-Annual-Survey-2023-results.html) indicating that they use Rust to build server-side or backend applications. **Rust for Linux.** The [experimental support for Rust development in the Linux kernel](https://rust-for-linux.com/) is a watershed moment for Rust, demonstrating to the world that Rust is indeed capable of targeting all manner of low-level systems applications. And yet today that support rests on a [number of unstable features](https://github.com/Rust-for-Linux/linux/issues/2), blocking the effort from ever going beyond experimental status. For 2024H2 we will work to close the largest gaps that block support. The slate of additional project goals are as follows. These goals all have identified owners who will drive the work forward as well as a viable work plan. The goals include asks from the listed Rust teams, which are cataloged in the [reference-level explanation](https://rust-lang.github.io/rfcs/3672-Project-Goals-2024h2.html#reference-level-explanation) section below. Some goals are actively looking for volunteers; these goals are tagged with ![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow)![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow). | Goal | Owner | Team | | --- | --- | --- | | [\\u201cStabilizable\\u201d prototype for expanded const generics](https://rust-lang.github.io/rust-project-goals/2024h2/min_generic_const_arguments.html) | [Boxy](https://github.com/BoxyUwU) | [lang](http://github.com/rust-lang/lang-team), [types](https://github.com/rust-lang/types-team) | | [Administrator-provided reasons for yanked crates](https://rust-lang.github.io/rust-project-goals/2024h2/yank-crates-with-a-reason.html) | [\\u4e8c\\u624b\\u6389\\u5305\\u5de5\\u7a0b\\u5e08](https://github.com/hi-rustin) | [cargo](https://github.com/rust-lang/cargo), [crates-io](https://github.com/rust-lang/crates.io) | | [Assemble project goal slate](https://rust-lang.github.io/rust-project-goals/2024h2/Project-goal-slate.html) | [Niko Matsakis](https://github.com/nikomatsakis) | [leadership-council](https://github.com/rust-lang/leadership-council) | | [Associated type position impl trait](https://rust-lang.github.io/rust-project-goals/2024h2/ATPIT.html)\"\n  },\n  {\n    \"source_id\": \"art_03\",\n    \"timestamp\": \"2026-06-12T16:00:00Z\",\n    \"medium\": \"meeting_note\",\n    \"channel_or_subject\": \"3672-Project-Goals-2024h2 - The Rust RFC Book (Part 3/3)\",\n    \"sender_id\": \"emp_003\",\n    \"recipient_ids\": [\n      \"emp_001\",\n      \"emp_002\"\n    ],\n    \"body\": \"| [Oliver Scherer](https://github.com/oli-obk) | [lang](http://github.com/rust-lang/lang-team), [types](https://github.com/rust-lang/types-team) | | [Begin resolving `cargo-semver-checks` blockers for merging into cargo](https://rust-lang.github.io/rust-project-goals/2024h2/cargo-semver-checks.html) | [Predrag Gruevski](https://github.com/obi1kenobi) | [cargo](https://github.com/rust-lang/cargo) | | [Const traits](https://rust-lang.github.io/rust-project-goals/2024h2/const-traits.html) | [Deadbeef](https://github.com/fee1-dead) | [lang](http://github.com/rust-lang/lang-team), [types](https://github.com/rust-lang/types-team) | | [Ergonomic ref-counting](https://rust-lang.github.io/rust-project-goals/2024h2/ergonomic-rc.html) | [Jonathan Kelley](https://github.com/jkelleyrtp) | [compiler](http://github.com/rust-lang/compiler-team), [lang](http://github.com/rust-lang/lang-team), [libs-api](https://www.rust-lang.org/governance/teams) | | [Explore sandboxed build scripts](https://rust-lang.github.io/rust-project-goals/2024h2/sandboxed-build-script.html) | [Weihang Lo](https://github.com/weihanglo) | [cargo](https://github.com/rust-lang/cargo), [compiler](http://github.com/rust-lang/compiler-team) | | [Expose experimental LLVM features for automatic differentiation and GPU offloading](https://rust-lang.github.io/rust-project-goals/2024h2/Rust-for-SciComp.html) | [Manuel Drehwald](https://github.com/ZuseZ4) | [compiler](http://github.com/rust-lang/compiler-team), [lang](http://github.com/rust-lang/lang-team) | | [Extend pubgrub to match cargo\\u2019s dependency resolution](https://rust-lang.github.io/rust-project-goals/2024h2/pubgrub-in-cargo.html) | [Jacob Finkelman](https://github.com/eh2406) | [cargo](https://github.com/rust-lang/cargo) | | [Implement \\u201cmerged doctests\\u201d to save doctest time](https://rust-lang.github.io/rust-project-goals/2024h2/merged-doctests.html) | [Guillaume Gomez](https://github.com/GuillaumeGomez) | [rustdoc](https://github.com/rust-lang/rust) | | [Make Rustdoc Search easier to learn](https://rust-lang.github.io/rust-project-goals/2024h2/rustdoc-search.html) | [Michael Howell](https://github.com/notriddle) | [rustdoc](https://github.com/rust-lang/rust), [rustdoc-frontend](https://www.rust-lang.org/governance/teams) | | [Next-generation trait solver](https://rust-lang.github.io/rust-project-goals/2024h2/next-solver.html) | [lcnr](https://github.com/lcnr) | [rust-analyzer](https://github.com/rust-lang/rust-analyzer), [types](https://github.com/rust-lang/types-team) | | [Optimizing Clippy & linting](https://rust-lang.github.io/rust-project-goals/2024h2/optimize-clippy.html) | [Alejandra Gonz\\u00e1lez](https://github.com/blyxyas) | [clippy](https://github.com/rust-lang/rust-clippy) | | [Patterns of empty types](https://rust-lang.github.io/rust-project-goals/2024h2/Patterns-of-empty-types.html) | [@Nadrieril](https://github.com/Nadrieril) | [compiler](http://github.com/rust-lang/compiler-team), [lang](http://github.com/rust-lang/lang-team) | | [Scalable Polonius support on nightly](https://rust-lang.github.io/rust-project-goals/2024h2/Polonius.html) | [R\\u00e9my Rakic](https://github.com/lqd) | [types](https://github.com/rust-lang/types-team) | | [Stabilize cargo-script](https://rust-lang.github.io/rust-project-goals/2024h2/cargo-script.html) | [Ed Page](https://github.com/epage) | [cargo](https://github.com/rust-lang/cargo), [lang](http://github.com/rust-lang/lang-team) | | [Stabilize doc\\\\_cfg](https://rust-lang.github.io/rust-project-goals/2024h2/doc_cfg.html) | [Guillaume Gomez](https://github.com/GuillaumeGomez) | [rustdoc](https://github.com/rust-lang/rust) | | [Stabilize parallel front end](https://rust-lang.github.io/rust-project-goals/2024h2/parallel-front-end.html) | [Sparrow Li](https://github.com/SparrowLii) | [compiler](http://github.com/rust-lang/compiler-team) | | [Survey tools suitability for Std safety verification](https://rust-lang.github.io/rust-project-goals/2024h2/std-verification.html) | [Celina V.](https://github.com/celinval) | [libs](https://github.com/rust-lang/libs-team) | | [Testing infra + contributors for a-mir-formality](https://rust-lang.github.io/rust-project-goals/2024h2/a-mir-formality.html) | [Niko Matsakis](https://github.com/nikomatsakis) | [types](https://github.com/rust-lang/types-team) | | [Use annotate-snippets for rustc diagnostic output](https://rust-lang.github.io/rust-project-goals/2024h2/annotate-snippets.html) | [Esteban Kuber](https://github.com/estebank), [Scott Schafer](https://github.com/Muscraft) | [compiler](http://github.com/rust-lang/compiler-team) | Goals in this section are \\u201cpre-approved\\u201d by the team but lack an owner. These indicate a place where we are looking for someone to step up and help drive the goal the goal to completion. Every orphaned goal has someone who is willing and able to serve as mentor, but lacks the time or resources to truly _own_ the goal. If you are interested in serving as the owner for one of these orphaned goals, reach out to the listed mentor to discuss. Orphaned goals may also be used as the basis of applying for grants from the Rust Foundation or elsewhere. | Goal | Owner | Team | | --- | --- | --- | | [User-wide build cache](https://rust-lang.github.io/rust-project-goals/2024h2/user-wide-cache.html) | ![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow)![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow) | [cargo](https://github.com/rust-lang/cargo) | The following table highlights the asks from each affected team. The \\u201cowner\\u201d in the column is the person expecting to do the design/implementation work that the team will be approving. | Goal | Owner | Notes | | --- | --- | --- | | _Approve RFC_ | | | | \\u21b3 [Yank crates with a reason](https://rust-lang.github.io/rust-project-goals/2024h2/yank-crates-with-a-reason.html#ownership-and-team-asks) | [\\u4e8c\\u624b\\u6389\\u5305\\u5de5\\u7a0b\\u5e08](https://github.com/hi-rustin) | | | _Design meeting_ | | | | \\u21b3 [User-wide caching](https://rust-lang.github.io/rust-project-goals/2024h2/user-wide-cache.html#ownership-and-team-asks) | ![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow)![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow) | | | _Discussion and moral support_ | | | | \\u21b3 [Explore sandboxed build scripts](https://rust-lang.github.io/rust-project-goals/2024h2/sandboxed-build-script.html#ownership-and-team-asks) | [Weihang Lo](https://github.com/weihanglo) | | | \\u21b3 [Extend pubgrub to match cargo\\u2019s dependency resolution](https://rust-lang.github.io/rust-project-goals/2024h2/pubgrub-in-cargo.html#ownership-and-team-asks) | [Jacob Finkelman](https://github.com/eh2406) | | | \\u21b3 [Begin resolving `cargo-semver-checks` blockers for merging into cargo](https://rust-lang.github.io/rust-project-goals/2024h2/cargo-semver-checks.html#ownership-and-team-asks) | [Predrag Gruevski](https://github.com/obi1kenobi) | | | _Stabilization decision_ | | | | \\u21b3 [Stabilize cargo-script](https://rust-lang.github.io/rust-project-goals/2024h2/cargo-script.html#ownership-and-team-asks) | [Ed Page](https://github.com/epage) | | | \\u21b3 [Yank crates with a reason](https://rust-lang.github.io/rust-project-goals/2024h2/yank-crates-with-a-reason.html#ownership-and-team-asks) | [\\u4e8c\\u624b\\u6389\\u5305\\u5de5\\u7a0b\\u5e08](https://github.com/hi-rustin) | | | _Standard reviews_ | | | | \\u21b3 [User-wide caching](https://rust-lang.github.io/rust-project-goals/2024h2/user-wide-cache.html#ownership-and-team-asks) | ![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow)![Help wanted](https://img.shields.io/badge/Help%20wanted-yellow) | | | \\u21b3 [Explore sandboxed build scripts](https://rust-lang.github.io/rust-project-goals/2024h2/sandboxed-build-script.html#ownership-and-team-asks) | [Weihang Lo](https://github.com/weihanglo) | | | Goal | Owner | Notes | | --- | --- | --- | | _Standard reviews_ | | | | \\u21b3 [Optimization work](https://rust-lang.github.io/rust-project-goals/2024h2/optimize-clippy.html#ownership-and-team-asks) | [Alejandra Gonz\\u00e1lez](https://github.com/blyxyas) | | | Goal | Owner | Notes | | --- | --- | --- | | _Collaboration with GSoC proc-macro project_ | | | | \\u21b3 [Explore sandboxed build scripts](https://rust-lang.github.io/rust-project-goals/2024h2/sandboxed-build-script.html#ownership-and-team-asks) | [Weihang Lo](https://github.com/weihanglo) | | | _Discussion and moral support_ | | | | \\u21b3 [Stabilize parallel front end](https://rust-lang.github.io/rust-project-goals/2024h2/parallel-front-end.html#ownership-and-team-asks) | [Sparrow Li](https://github.com/SparrowLii) | | | _Policy decision_ | | | | \\u21b3 [~~RFL on Rust CI~~](https://rust-lang.github.io/rust-project-goals/2024h2/rfl_stable.html#ownership-and-team-asks) | [Jakub Ber\\u00e1nek](https://github.com/Kobzol) |\"\n  }\n]\n```\n\nExtract the canonical entities and provenance-grounded, temporally resolved, ACL-tagged facts as valid JSON."
+        }
+      ],
+      "precomputed": {
+        "grpo_ministral3_8b_v3": {
+          "model": "Glisu/ministral3-8b-sovereign-ontology-grpo-v3",
+          "track": "ft-mistral (8B Offline GRPO v3)",
+          "parsed_output": {
+            "reasoning": "Resolved 3 entities across 3 artifacts. No temporal superseding was required because the artifacts are sequential parts of the same RFC document rather than conflicting updates. Applied ACL scopes conservatively: project goals and roadmap process facts are public, while internal team asks and ownership details are dept:engineering.",
+            "graph": {
+              "entities": [
+                {
+                  "id": "proj_rust_2024_edition",
+                  "canonical_name": "Release the Rust 2024 edition",
+                  "entity_type": "PROJECT",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "proj_async_rust_parity",
+                  "canonical_name": "Bring the Async Rust experience closer to parity with sync Rust",
+                  "entity_type": "PROJECT",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "proj_rust_for_linux",
+                  "canonical_name": "Resolve the biggest blockers to Linux building on stable Rust",
+                  "entity_type": "PROJECT",
+                  "aliases_seen": []
+                }
+              ],
+              "facts": [
+                {
+                  "subject_id": "proj_rust_2024_edition",
+                  "relation": "DECISION",
+                  "object_value": "flagship goal",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "- Release the Rust 2024 edition (owner: [TC](https://github.com/traviscross))",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_async_rust_parity",
+                  "relation": "DECISION",
+                  "object_value": "flagship goal",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "- Bring the Async Rust experience closer to parity with sync Rust (owners: [Tyler Mandry](https://github.com/tmandry), [Niko Matsakis](https://github.com/nikomatsakis))",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_rust_for_linux",
+                  "relation": "DECISION",
+                  "object_value": "flagship goal",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "- Resolve the biggest blockers to Linux building on stable Rust (owners: [Josh Triplett](https://github.com/joshtriplett), [Niko Matsakis](https://github.com/nikomatsakis))",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_rust_2024_edition",
+                  "relation": "STATUS",
+                  "object_value": "contains changes to impl Trait capture bounds, gen keyword reservation, and never type fallback",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "- a change in how `impl Trait` capture bounds work ( [RFC #3498](https://github.com/rust-lang/rfcs/pull/3498) and [RFC #3617](https://github.com/rust-lang/rfcs/pull/3617))",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_async_rust_parity",
+                  "relation": "STATUS",
+                  "object_value": "includes resolving send bound problem, stabilizing async closures, and reorganizing async WG",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "- resolving the \u201csend bound problem\u201d, thus enabling foundational, generic traits like Tower\u2019s [`Service`](https://docs.rs/tower-service/latest/tower_service/trait.Service.html) trait;",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_rust_for_linux",
+                  "relation": "STATUS",
+                  "object_value": "includes stabilizing arbitrary self types, labeled goto, and Rust For Linux on Rust CI",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "- stabilizing support for arbitrary `self` types and unsizeable smart pointers, thus permitting ergonomic support for [in-place linked lists](https://rust-for-linux.com/arc-in-the-linux-kernel) on stable;",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_rust_2024_edition",
+                  "relation": "DECISION",
+                  "object_value": "2024 will mark the 4th Rust edition",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "2024 will mark the 4th Rust edition, following on the 2015, 2018, and 2021 editions.",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_async_rust_parity",
+                  "relation": "DECISION",
+                  "object_value": "52% of 2023 Rust survey respondents use Rust for server-side or backend applications",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "52% of the respondents in the [2023 Rust survey](https://blog.rust-lang.org/2024/02/19/2023-Rust-Annual-Survey-2023-results.html) indicating that they use Rust to build server-side or backend applications.",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_rust_for_linux",
+                  "relation": "DECISION",
+                  "object_value": "experimental support for Rust development in the Linux kernel",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "[experimental support for Rust development in the Linux kernel](https://rust-for-linux.com/)",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                }
+              ]
+            }
+          },
+          "latency_s": 12.39,
+          "verification": {
+            "schema_valid": true,
+            "parse_error": null,
+            "non_empty_graph": true,
+            "num_entities": 3,
+            "num_facts": 9,
+            "num_superseded_facts": 0,
+            "valid_source_id_rate": 1.0,
+            "provenance_grounding_rate": 1.0,
+            "entity_id_format_rate": 1.0,
+            "non_public_acl_rate": 0.0,
+            "acl_counts": {
+              "public": 9
+            }
+          },
+          "whitecircle_passed": true
+        },
+        "stress_sft_muse_glimmer_30b_v3": {
+          "model": "Glisu/muse-glimmer-30b-sovereign-ontology-stress-sft-v3",
+          "track": "ft-meta (30B Stress-SFT v3)",
+          "parsed_output": {
+            "reasoning": "Resolved 4 entities across 3 artifacts. No temporal superseding was required. Applied ACL scopes based on content: flagship goals and RFC details are public technical/governance records; team asks and stabilization decisions are dept-scoped. All evidence quotes are verbatim substrings from their cited source_id bodies.",
+            "graph": {
+              "entities": [
+                {
+                  "id": "proj_rust_2024_edition",
+                  "canonical_name": "Rust 2024 Edition",
+                  "entity_type": "PROJECT",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "proj_async_rust_parity",
+                  "canonical_name": "Async Rust Parity",
+                  "entity_type": "PROJECT",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "proj_linux_stable_rust",
+                  "canonical_name": "Linux Building on Stable Rust",
+                  "entity_type": "PROJECT",
+                  "aliases_seen": []
+                },
+                {
+                  "id": "emp_001",
+                  "canonical_name": "Alex Rivera",
+                  "entity_type": "PERSON",
+                  "aliases_seen": []
+                }
+              ],
+              "facts": [
+                {
+                  "subject_id": "proj_rust_2024_edition",
+                  "relation": "STATUS",
+                  "object_value": "flagship goal",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "we have selected 3 as our \u201cflagship goals\u201d:",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_async_rust_parity",
+                  "relation": "STATUS",
+                  "object_value": "flagship goal",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "we have selected 3 as our \u201cflagship goals\u201d:",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_linux_stable_rust",
+                  "relation": "STATUS",
+                  "object_value": "flagship goal",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "we have selected 3 as our \u201cflagship goals\u201d:",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_rust_2024_edition",
+                  "relation": "DECISION",
+                  "object_value": "Release the Rust 2024 edition",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "Release the Rust 2024 edition (owner:",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_async_rust_parity",
+                  "relation": "DECISION",
+                  "object_value": "Bring the Async Rust experience closer to parity with sync Rust",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "Bring the Async Rust experience closer to parity with sync Rust (owners:",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_linux_stable_rust",
+                  "relation": "DECISION",
+                  "object_value": "Resolve the biggest blockers to Linux building on stable Rust",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "Resolve the biggest blockers to Linux building on stable Rust (owners:",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_rust_2024_edition",
+                  "relation": "TARGET_DATE",
+                  "object_value": "2024-07-09",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_01",
+                  "evidence_quote": "Start Date: 2024-07-09",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_async_rust_parity",
+                  "relation": "DECISION",
+                  "object_value": "resolving the \u201csend bound problem\u201d",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "resolving the \u201csend bound problem\u201d",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_async_rust_parity",
+                  "relation": "DECISION",
+                  "object_value": "stabilizing async closures",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "stabilizing async closures",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_linux_stable_rust",
+                  "relation": "DECISION",
+                  "object_value": "stabilizing support for arbitrary `self` types and unsizeable smart pointers",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "stabilizing support for arbitrary `self` types and unsizeable smart pointers",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_linux_stable_rust",
+                  "relation": "DECISION",
+                  "object_value": "adding Rust For Linux project on Rust CI",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "adding Rust For Linux project on Rust CI",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                },
+                {
+                  "subject_id": "proj_linux_stable_rust",
+                  "relation": "STATUS",
+                  "object_value": "done!",
+                  "temporal_status": "ACTIVE",
+                  "superseded_by_source_id": null,
+                  "source_id": "art_02",
+                  "evidence_quote": "adding Rust For Linux project on Rust CI, thus ensuring we don\u2019t accidentally cause regressions for this highly visible project (done!)",
+                  "supporting_evidence": [],
+                  "acl_scope": "public"
+                }
+              ]
+            }
+          },
+          "latency_s": 23.7,
+          "verification": {
+            "schema_valid": true,
+            "parse_error": null,
+            "non_empty_graph": true,
+            "num_entities": 4,
+            "num_facts": 12,
+            "num_superseded_facts": 0,
+            "valid_source_id_rate": 1.0,
+            "provenance_grounding_rate": 1.0,
+            "entity_id_format_rate": 1.0,
+            "non_public_acl_rate": 0.0,
+            "acl_counts": {
+              "public": 12
+            }
+          },
+          "whitecircle_passed": true
+        }
+      }
+    }
+  ]
+}
