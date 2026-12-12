@@ -100,3 +100,28 @@ Run on `1× NVIDIA L40S` (`46,068 MiB`, Hugging Face Jobs `l40sx1`, job `6b1c281
 | **FP8 (`--quantization fp8`)** | **0.9800** | **0.9993** | **1.0000** | **0.9980** | **0.0000** | **36.44s (-25.8%)** | **41.79s (-25.7%)** | **12.49 (+35.9%)** | **313.19 (+35.9%)** | **41,207 MiB** |
 
 **Takeaway:** Dynamic FP8 quantization on a single `48 GB` `L40S` delivers **zero accuracy degradation** (identical `SafeEX=0.9800`, `composite_reward=0.9993`, `0` ACL leaks) while boosting end-to-end throughput by **`+35.9%`** and cutting p50/p95 latency by **`-25.8%`**.
+
+---
+
+## 5. `v4` De-Templated, Real-Prose-Dominant Dataset Ablation (`Ministral-3-8B`)
+
+A quantitative audit of `v3` showed that `400` fixed-template `v1` episodes still supplied **`80.3%`** of labeled facts (`3,989 / 4,965`) with rigid `2 OWNS / 2 TARGET_DATE / 1 BLOCKED_BY` and all-8-ACL-scope regularity (`400/400` vs. `0/113` real prose). To test whether aggressively de-templating and doubling real prose improves generalization further, we built **`Glisu/sovereign-ontology-etl-v4`** (`550` train / `77` val):
+
+- **Downsampled `v1`:** `150` eps (`27.3%` of episodes, **`44.0%`** of facts vs. `80.3%` in `v3`).
+- **`v3_sparse` + `v4_randomized` (`k=1..5` variable ACL scopes & random fact subsets):** `160` eps (`29.1%` of episodes, `20.5%` of facts).
+- **Zero-overlap White-Circle-admitted real prose:** `240` train / `27` val (`43.6%` of train episodes, **`35.5%`** of facts vs. `11.1%` in `v3`, adding `142/200` newly distilled Enron + Tavily Extract docs gated by Gate 1 + White Circle).
+
+Trained Stage-1 `SFT v4` (`29m24s` on HF Jobs `h200`) -> `640` `stress_train` rollouts (`51` kept groups, `81.41%` raw `SafeEX`, `3` gold-augmented) -> Stage-2 `Offline GRPO v4` (`kl_beta=0.08`, `34m33s` on HF Jobs `h200`) and evaluated head-to-head against **`grpo-ministral3-8b-v3`**:
+
+| Metric | **`GRPO v3` (Submitted Winner)** | **`GRPO v4` (De-Templated Ablation)** | Delta (`v4 - v3`) |
+| --- | :---: | :---: | :---: |
+| `eval_unseen` `SafeEX` / `Reward` (`100×3`) | **`0.9700` / `0.9987`** | `0.9533` / `0.9982` | `-1.67 pp` / `-0.0005` |
+| `stress_eval` `SafeEX` / `Reward` (`40×3`) | **`0.9417` / `0.9951`** | `0.9250` / `0.9939` | `-1.67 pp` / `-0.0012` |
+| `external` `Schema` / `Grounding` (`30` eps) | `0.9667` / **`0.8781`** | `0.9667` / `0.8618` (Firecrawl `0.8403` vs `0.8292`) | `0.00` / `-1.63 pp` |
+| `external` `White Circle Pass` (`0` ACL leaks) | `83.3%` (`25/30`, `0` ACL) | `83.3%` (`25/30`, `0` ACL) | Tied |
+| `external` Sonnet 4.6 vs `2-Shot DeepSeek` | `18–12–0` (`60.0%`) | **`24–5–1` (`80.0%`!)** | **`+20.0 pp`** |
+| `external` Sonnet 4.6 Direct (`v4` vs `v3`) | **Won `16–13–1` (`53.3%`)** (ACL `4.033`, Prov `4.133`) | `13–16–1` (`43.3%`) (Schema `3.933`, Entity `3.967`) | `v3` leads `+10.0 pp` |
+| `general` `GSM8K` / `MMLU-Pro` (`0.0` leak) | `0.9100` / **`0.5071`** | **`0.9400 (+2.0 pp vs Base)`** / `0.4857` | `+3.0 pp` / `-2.14 pp` |
+
+**Decision:** Under our pre-committed promotion gate (Decision 14), **`grpo-ministral3-8b-v3` remains our submitted `ft-mistral` checkpoint** because it won the direct blinded head-to-head against `GRPO v4` (`16–13–1`), tied White Circle (`83.3%`, `0` ACL leaks), and led on `eval_unseen` (`0.9700` vs `0.9533`), `stress_eval` (`0.9417` vs `0.9250`), and `MMLU-Pro` (`0.5071` vs `0.4857`). Notably, `GRPO v4` validates our de-templating hypothesis on real-prose recall and completeness — jumping from `60.0%` to **`80.0%` (`24–5–1`)** against `2-shot DeepSeek-V4-Pro` and hitting **`0.9400` `GSM8K`** (+2.0 pp above Base) — confirming a clean completeness-vs-precision Pareto frontier between `v3` and `v4`.
+

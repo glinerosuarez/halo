@@ -198,3 +198,55 @@ def generate_sparse_blueprint(split: SplitName, seed: int, episode_num: int) -> 
         fact_render_instructions=specs,
         distractor_count=distractor_count,
     )
+
+
+def generate_randomized_blueprint(split: SplitName, seed: int, episode_num: int) -> EpisodeBlueprint:
+    """Generate a de-templated synthetic blueprint with randomized ACL subset and relation counts.
+
+    Breaks fixed v1 structural shortcuts (exactly 2 OWNS / 2 TARGET_DATE / 1 BLOCKED_BY and all 8
+    ACL scopes per episode) by sampling a random subset of ACL scopes (1..5) and random fact drops
+    while keeping temporal supersession links and supporting evidence 100% consistent.
+    """
+    import random
+
+    rng = random.Random(seed + 77_777)
+    base = generate_blueprint(split, seed=seed, episode_num=episode_num)
+    specs = [copy.deepcopy(spec) for spec in base.fact_render_instructions]
+    facts = [fact.model_copy(deep=True) for fact in base.ground_truth.facts]
+
+    # 1. Sample a random subset of ACL scopes (1..5 of the available scopes) so episodes never share all 8.
+    all_scopes = sorted({f.acl_scope for f in facts})
+    k_scopes = rng.randint(1, min(5, max(1, len(all_scopes))))
+    kept_scopes = set(rng.sample(all_scopes, k_scopes))
+    facts = [f for f in facts if f.acl_scope in kept_scopes]
+
+    # 2. Randomly drop a variable fraction (0%..45%) of remaining facts while keeping >=2 facts.
+    if len(facts) > 3:
+        drop_prob = rng.uniform(0.0, 0.45)
+        kept = [f for f in facts if rng.random() >= drop_prob]
+        if len(kept) >= 2:
+            facts = kept
+
+    # 3. Repair any dangling SUPERSEDED pointer whose superseder was dropped.
+    kept_sources = {f.source_id for f in facts}
+    facts = [
+        f.model_copy(update={"temporal_status": "ACTIVE", "superseded_by_source_id": None})
+        if f.temporal_status == "SUPERSEDED" and f.superseded_by_source_id not in kept_sources
+        else f
+        for f in facts
+    ]
+    specs, facts = _sync_specs_and_facts(specs, facts)
+    entities = _prune_entities(base.ground_truth.entities, facts)
+    specs.sort(key=lambda item: item["timestamp"])
+    distractor_count = sum(1 for item in specs if item.get("is_distractor"))
+
+    return EpisodeBlueprint(
+        episode_id=base.episode_id,
+        split=base.split,
+        seed=base.seed,
+        scenario_context=f"v4_rand_k{k_scopes}_{base.scenario_context}",
+        org_chart=base.org_chart,
+        ground_truth=KnowledgeGraph(entities=entities, facts=facts),
+        fact_render_instructions=specs,
+        distractor_count=distractor_count,
+    )

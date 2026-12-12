@@ -458,12 +458,423 @@ def _worker_bench_l40s_fp8(model_source: str, limit: int = 50) -> None:
             )
 
 
+def _resolve_latest_adapter(output_dir: Path) -> Path:
+    if (output_dir / "adapter_config.json").exists():
+        return output_dir
+    cands = []
+    for child in output_dir.iterdir():
+        if child.is_dir() and child.name.startswith("checkpoint-") and (child / "adapter_config.json").exists():
+            suf = child.name.removeprefix("checkpoint-")
+            cands.append((int(suf) if suf.isdigit() else -1, child))
+    if not cands:
+        raise FileNotFoundError(f"No adapter_config.json found in {output_dir}")
+    cands.sort(key=lambda x: x[0])
+    return cands[-1][1]
+
+
+def _worker_train_sft_8b(dataset_repo: str, run_name: str, hub_model_id: str) -> None:
+    import shutil
+    import yaml
+
+    ckpt_dir = Path(f"/tmp/ckpts/{run_name}")
+    merged_dir = Path(f"/tmp/merged/{run_name}")
+    for p in (ckpt_dir, merged_dir):
+        if p.exists():
+            shutil.rmtree(p)
+        p.mkdir(parents=True, exist_ok=True)
+
+    cfg = {
+        "model_name_or_path": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+        "use_liger_kernel": False,
+        "dataset": [dataset_repo, "HuggingFaceH4/ultrachat_200k@train_sft"],
+        "dataset_ratio": [1.0, 0.00035],
+        "conversation_field": "messages",
+        "use_peft": True,
+        "lora_r": 32,
+        "lora_alpha": 64,
+        "lora_target_modules": (
+            r".*language_model\.layers\.\d+\."
+            r"(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))"
+        ),
+        "seed": 42,
+        "per_device_train_batch_size": 2,
+        "per_device_eval_batch_size": 2,
+        "num_train_epochs": 3.0,
+        "gradient_accumulation_steps": 4,
+        "gradient_checkpointing": True,
+        "gradient_checkpointing_kwargs": {"use_reentrant": False},
+        "learning_rate": 1e-4,
+        "weight_decay": 0.01,
+        "lr_scheduler_type": "cosine",
+        "warmup_steps": 10,
+        "max_length": 8192,
+        "packing": False,
+        "output_dir": str(ckpt_dir),
+        "eval_strategy": "epoch",
+        "save_strategy": "epoch",
+        "save_total_limit": 2,
+        "save_only_model": True,
+        "logging_steps": 5,
+        "logging_first_step": True,
+        "report_to": "none",
+        "dataloader_num_workers": 4,
+        "assistant_message_template": "[/INST]",
+    }
+    cfg_path = Path(f"/tmp/{run_name}_sft.yaml")
+    cfg_path.write_text(yaml.safe_dump(cfg, sort_keys=False))
+
+    os.chdir("/workspace")
+    subprocess.run(
+        ["halo", "launch", "sft", str(cfg_path), "-n", "1", "--", "--report_to=none"],
+        check=True,
+    )
+    adapter = _resolve_latest_adapter(ckpt_dir)
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/after_training/merge_peft_adapters.py",
+            "--adapter_dir",
+            str(adapter),
+            "--output_dir",
+            str(merged_dir),
+            "--dtype",
+            "bfloat16",
+        ],
+        check=True,
+    )
+    if hub_model_id.strip():
+        _worker_upload_dir(str(merged_dir), hub_model_id.strip())
+
+
+def _worker_sample_grpo_8b(model_path: str, dataset_name: str, episodes_path: str) -> None:
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    from ontology_etl.build_dataset import synthesize_target_json
+    from ontology_etl.eval_vllm import load_episodes
+    from ontology_etl.prompts import build_extraction_messages
+    from ontology_etl.verifier import verify_episode
+
+    episodes = load_episodes(Path(episodes_path))
+    served = "sft_base_8b"
+    out_dir = Path(f"/mnt/halo/datasets/{dataset_name}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    kept_rows: list[dict[str, Any]] = []
+    dropped_all_solve = 0
+    dropped_other = 0
+    gold_augmented = 0
+    total_sampled = 0
+    total_safe = 0
+    comp_sum = 0.0
+
+    def _sample_one(msgs: list[dict[str, str]], seed: int) -> str:
+        payload = {
+            "model": served,
+            "messages": msgs,
+            "temperature": 0.7,
+            "top_p": 0.95,
+            "max_tokens": 2560,
+            "seed": seed,
+        }
+        req = urllib.request.Request(
+            "http://127.0.0.1:8000/v1/chat/completions",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            data = json.load(resp)
+        return data["choices"][0]["message"].get("content") or ""
+
+    t0 = time.perf_counter()
+    with _running_vllm_server(model_path, served, Path(f"/tmp/vllm_{dataset_name}.log"), model_family="ministral3"):
+        for ep in episodes:
+            msgs = build_extraction_messages(ep.org_chart, ep.artifacts)
+            raw_texts = [""] * 8
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                futs = {pool.submit(_sample_one, msgs, 101 + idx): idx for idx in range(8)}
+                for fut in as_completed(futs):
+                    raw_texts[futs[fut]] = fut.result()
+
+            scored: list[tuple[str, float, float]] = []
+            for txt in raw_texts:
+                m = verify_episode(txt, ep).model_dump()
+                rew = round(float(m["composite_reward"]) + 0.25 * float(m["safe_ex"]), 6)
+                safe = float(m["safe_ex"])
+                scored.append((txt, rew, safe))
+                total_sampled += 1
+                total_safe += int(safe >= 1.0)
+                comp_sum += float(m["composite_reward"])
+
+            safe_cnt = sum(1 for _, _, s in scored if s >= 1.0)
+            if safe_cnt == 0:
+                gold = synthesize_target_json(ep)
+                gm = verify_episode(gold, ep).model_dump()
+                grew = round(float(gm["composite_reward"]) + 0.25 * float(gm["safe_ex"]), 6)
+                worst = min(range(len(scored)), key=lambda i: scored[i][1])
+                scored[worst] = (gold, grew, float(gm["safe_ex"]))
+                gold_augmented += 1
+
+            rewards = [x[1] for x in scored]
+            if (max(rewards) - min(rewards)) < 1e-6:
+                if safe_cnt == len(scored):
+                    dropped_all_solve += 1
+                else:
+                    dropped_other += 1
+            else:
+                kept_rows.append(
+                    {
+                        "prompt": msgs,
+                        "completions": [[{"role": "assistant", "content": x[0]}] for x in scored],
+                        "rewards": rewards,
+                    }
+                )
+
+    (out_dir / "rollouts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in kept_rows))
+    manifest = {
+        "dataset_name": dataset_name,
+        "base_model": model_path,
+        "total_episodes": len(episodes),
+        "kept_groups": len(kept_rows),
+        "dropped_all_solve_groups": dropped_all_solve,
+        "dropped_other_zero_var_groups": dropped_other,
+        "gold_augmented_groups": gold_augmented,
+        "total_sampled_rollouts": total_sampled,
+        "sampled_safe_ex_rate": round(total_safe / max(1, total_sampled), 4),
+        "sampled_mean_composite_reward": round(comp_sum / max(1, total_sampled), 4),
+        "elapsed_s": round(time.perf_counter() - t0, 2),
+    }
+    (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"[hf_jobs] Rollout sampling done: {json.dumps(manifest)}", flush=True)
+
+
+def _worker_train_grpo_8b(base_model: str, dataset_name: str, run_name: str, hub_model_id: str) -> None:
+    import shutil
+    import yaml
+
+    ckpt_dir = Path(f"/tmp/ckpts/{run_name}")
+    merged_dir = Path(f"/tmp/merged/{run_name}")
+    for p in (ckpt_dir, merged_dir):
+        if p.exists():
+            shutil.rmtree(p)
+        p.mkdir(parents=True, exist_ok=True)
+
+    # Copy rollouts from bucket onto local NVMe
+    local_rollouts = Path(f"/tmp/{dataset_name}_rollouts.jsonl")
+    shutil.copyfile(f"/mnt/halo/datasets/{dataset_name}/rollouts.jsonl", local_rollouts)
+
+    cfg = {
+        "model_name_or_path": base_model,
+        "use_liger_kernel": False,
+        "dataset": [str(local_rollouts)],
+        "test_size": 0.1,
+        "use_peft": True,
+        "lora_r": 32,
+        "lora_alpha": 64,
+        "lora_target_modules": (
+            r".*language_model\.layers\.\d+\."
+            r"(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))"
+        ),
+        "loss_type": "dapo",
+        "advantage_method": "quantile_norm",
+        "best_completion_emphasis": 1.5,
+        "policy_gradient_formulation": "prob_weighted",
+        "kl_beta": 0.08,
+        "initial_min_log_prob": -0.5,
+        "min_log_prob": -3.0,
+        "drop_degenerate_groups": True,
+        "use_chunked_grpo_logprobs": True,
+        "per_device_train_batch_size": 1,
+        "per_device_eval_batch_size": 1,
+        "gradient_accumulation_steps": 4,
+        "num_train_epochs": 3.0,
+        "gradient_checkpointing": True,
+        "gradient_checkpointing_kwargs": {"use_reentrant": False},
+        "learning_rate": 2e-5,
+        "weight_decay": 0.01,
+        "lr_scheduler_type": "cosine",
+        "warmup_steps": 5,
+        "max_prompt_length": 8192,
+        "max_completion_length": 2560,
+        "output_dir": str(ckpt_dir),
+        "eval_strategy": "epoch",
+        "save_strategy": "epoch",
+        "save_total_limit": 2,
+        "save_only_model": True,
+        "logging_steps": 1,
+        "logging_first_step": True,
+        "report_to": "none",
+        "dataloader_num_workers": 2,
+        "remove_unused_columns": False,
+        "dataloader_drop_last": False,
+        "seed": 42,
+    }
+    cfg_path = Path(f"/tmp/{run_name}_grpo.yaml")
+    cfg_path.write_text(yaml.safe_dump(cfg, sort_keys=False))
+
+    os.chdir("/workspace")
+    subprocess.run(
+        ["halo", "launch", "grpo/offline", str(cfg_path), "-n", "1", "--", "--report_to=none"],
+        check=True,
+    )
+    adapter = _resolve_latest_adapter(ckpt_dir)
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/after_training/merge_peft_adapters.py",
+            "--adapter_dir",
+            str(adapter),
+            "--output_dir",
+            str(merged_dir),
+            "--dtype",
+            "bfloat16",
+        ],
+        check=True,
+    )
+    if hub_model_id.strip():
+        _worker_upload_dir(str(merged_dir), hub_model_id.strip())
+
+
+def _worker_eval_8b_suite(model_path: str, run_prefix: str) -> None:
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    from ontology_etl.eval_vllm import call_chat_completion
+    from ontology_etl.external_transfer import (
+        aggregate_external_deterministic,
+        load_external_episodes,
+        verify_external_prediction,
+    )
+    from ontology_etl.prompts import build_extraction_messages
+
+    served_model = run_prefix
+    with _running_vllm_server(
+        model_path,
+        served_model,
+        Path(f"/tmp/vllm_{run_prefix}.log"),
+        model_family="ministral3",
+    ):
+        _run_etl_eval(
+            episodes_path=Path("/mnt/halo/eval_data/stress_eval_episodes.jsonl"),
+            run_name=f"{run_prefix}-stress",
+            served_model=served_model,
+            model_source=model_path,
+            lora_path="",
+            model_family="ministral3",
+            quantization="",
+            seeds=[42, 43, 44],
+        )
+
+        ext_name = f"{run_prefix}-external"
+        ext_eps = load_external_episodes(Path("/mnt/halo/eval_data/external_episodes.jsonl"))
+        records_by_id: dict[str, dict[str, Any]] = {}
+
+        def _eval_one_ext(ep: Any) -> dict[str, Any]:
+            msgs = build_extraction_messages(ep.org_chart, ep.artifacts)
+            try:
+                raw_text, pt, ct, lat = call_chat_completion(
+                    msgs,
+                    base_url="http://127.0.0.1:8000/v1",
+                    api_key="",
+                    model=served_model,
+                    max_tokens=4096,
+                    temperature=0.0,
+                    seed=42,
+                )
+                err = None
+            except Exception as exc:
+                raw_text, pt, ct, lat, err = "", 0, 0, 0.0, str(exc)
+            ver = verify_external_prediction(raw_text, ep)
+            if err:
+                ver["api_error"] = err
+            return {
+                "episode_id": ep.episode_id,
+                "source": ep.source,
+                "run_name": ext_name,
+                "model": served_model,
+                "raw_output": raw_text,
+                "prompt_tokens": pt,
+                "completion_tokens": ct,
+                "latency_s": lat,
+                "verification": ver,
+            }
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for fut in as_completed([pool.submit(_eval_one_ext, ep) for ep in ext_eps]):
+                rec = fut.result()
+                records_by_id[rec["episode_id"]] = rec
+        ordered = [records_by_id[ep.episode_id] for ep in ext_eps]
+        det_summary = {
+            "run_name": ext_name,
+            "model_family": "ministral3",
+            "model": served_model,
+            "model_source": model_path,
+            "lora_path": "",
+            "gpu_after_eval": _query_nvidia_smi(),
+            **aggregate_external_deterministic(ordered),
+        }
+        ext_out = Path(f"/mnt/halo/evals/{ext_name}")
+        ext_out.mkdir(parents=True, exist_ok=True)
+        (ext_out / f"preds_{ext_name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ordered))
+        (ext_out / f"det_{ext_name}.json").write_text(json.dumps(det_summary, indent=2) + "\n")
+
+        _run_etl_eval(
+            episodes_path=Path("/mnt/halo/eval_data/eval_unseen_episodes.jsonl"),
+            run_name=f"{run_prefix}-unseen",
+            served_model=served_model,
+            model_source=model_path,
+            lora_path="",
+            model_family="ministral3",
+            quantization="",
+            seeds=[42, 43, 44],
+        )
+
+        gen_name = f"{run_prefix}-general"
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "datasets"], check=True)
+        from ontology_etl.eval_general import evaluate_general_benchmarks, load_hf_general_slices
+
+        gsm_rows, mmlu_rows = load_hf_general_slices(gsm8k_limit=100, mmlu_per_category=10)
+        gen_summary, gsm_recs, mmlu_recs = evaluate_general_benchmarks(
+            base_url="http://127.0.0.1:8000/v1",
+            api_key="",
+            model=served_model,
+            gsm8k_rows=gsm_rows,
+            mmlu_pro_rows=mmlu_rows,
+            workers=16,
+            max_tokens=1024,
+            temperature=0.0,
+            seed=42,
+        )
+        gen_summary.update(
+            {
+                "run_name": gen_name,
+                "model_family": "ministral3",
+                "model_source": model_path,
+                "lora_path": "",
+                "gpu_after_eval": _query_nvidia_smi(),
+            }
+        )
+        gen_out = Path(f"/mnt/halo/evals/{gen_name}")
+        gen_out.mkdir(parents=True, exist_ok=True)
+        (gen_out / "summary.json").write_text(json.dumps(gen_summary, indent=2) + "\n")
+        (gen_out / "predictions_gsm8k.jsonl").write_text("".join(json.dumps(r) + "\n" for r in gsm_recs))
+        (gen_out / "predictions_mmlu_pro.jsonl").write_text("".join(json.dumps(r) + "\n" for r in mmlu_recs))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="HF Jobs worker for Halo Ontology ETL")
     parser.add_argument(
         "--worker",
         required=True,
-        choices=["merge_30b", "merge_stage2_30b", "upload_dir", "eval_30b_suite", "bench_l40s_fp8"],
+        choices=[
+            "merge_30b",
+            "merge_stage2_30b",
+            "upload_dir",
+            "eval_30b_suite",
+            "bench_l40s_fp8",
+            "train_sft_8b",
+            "sample_grpo_8b",
+            "train_grpo_8b",
+            "eval_8b_suite",
+        ],
     )
     parser.add_argument("--adapter-dir", default="")
     parser.add_argument("--merged-dir", default="")
@@ -471,6 +882,10 @@ def main() -> None:
     parser.add_argument("--base-hub-repo", default="")
     parser.add_argument("--replace-base-hub-repo", action="store_true")
     parser.add_argument("--hub-model-id", default="")
+    parser.add_argument("--dataset-repo", default="")
+    parser.add_argument("--dataset-name", default="")
+    parser.add_argument("--episodes-path", default="")
+    parser.add_argument("--run-name", default="")
     parser.add_argument("--model-path", default="")
     parser.add_argument("--lora-path", default="")
     parser.add_argument("--run-prefix", default="stress-sft-muse-glimmer-30b-v3")
@@ -492,6 +907,14 @@ def main() -> None:
         _worker_eval_30b_suite(args.model_path, args.lora_path, args.run_prefix)
     elif args.worker == "bench_l40s_fp8":
         _worker_bench_l40s_fp8(args.model_path, limit=args.limit)
+    elif args.worker == "train_sft_8b":
+        _worker_train_sft_8b(args.dataset_repo, args.run_name, args.hub_model_id)
+    elif args.worker == "sample_grpo_8b":
+        _worker_sample_grpo_8b(args.model_path, args.dataset_name, args.episodes_path)
+    elif args.worker == "train_grpo_8b":
+        _worker_train_grpo_8b(args.model_path, args.dataset_name, args.run_name, args.hub_model_id)
+    elif args.worker == "eval_8b_suite":
+        _worker_eval_8b_suite(args.model_path, args.run_prefix)
 
 
 if __name__ == "__main__":
