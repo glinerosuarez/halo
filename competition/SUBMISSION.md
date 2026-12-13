@@ -3,7 +3,7 @@
 ## Track
 
 - Track: ft-meta
-- Model: meta-models/Muse-Glimmer-30B (pinned rev `1297fd7dfeac4598948a5d15886968435c81c2b7`, Apache-2.0)
+- Model: meta-models/Muse-Glimmer-30B
 - Checkpoint: `Glisu/muse-glimmer-30b-sovereign-ontology-stress-sft-v3` (Two-Stage `v3` Multi-Teacher SFT + Adversarial Stress-SFT)
 - Best-use tracks: nebius, modal, baseten, lovable, firecrawl, openrouter, white-circle
 - Writeup & Live Demo: https://fine-tune-field-notes.lovable.app/
@@ -12,7 +12,7 @@
 
 ## What changed and why
 
-Built a two-stage post-trained **30B Sovereign Ontology ETL Worker** (`stress-sft-muse-glimmer-30b-v3`) on Apache-2.0 `meta-models/Muse-Glimmer-30B` in Halo using strictly open-weight teachers (`DeepSeek-V4-Pro-0813` + `Kimi-K3.1-Pro`) and zero-overlap real prose (keeping `api.meta.ai` and `anthropic/claude-sonnet-4.6` strictly out of training):
+Built a two-stage post-trained **30B Sovereign Ontology ETL Worker** (`stress-sft-muse-glimmer-30b-v3`) on Apache-2.0 `meta-models/Muse-Glimmer-30B` (pinned rev `1297fd7dfeac4598948a5d15886968435c81c2b7`) in Halo using strictly open-weight teachers (`DeepSeek-V4-Pro-0813` + `Kimi-K3.1-Pro`) and zero-overlap real prose (keeping `api.meta.ai` and `anthropic/claude-sonnet-4.6` strictly out of training):
 
 1. **Shared `v3` Dataset (`Glisu/sovereign-ontology-etl-v3`, `593` train / `62` val):** Combines `400` `v1` enterprise episodes, `80` sparse negative-prior episodes (`sparse_gen.py`), and `125` disjoint real-prose episodes (`120` Enron `train` + `40` fresh Firecrawl docs) admitted via a two-stage gate (Gate 1 deterministic schema + 100% verbatim grounding -> Gate 2 **White Circle** guardrails).
 2. **Stage-1 `SFT v3` (`41` min on `1x NVIDIA B200`):** LoRA (`r=64`, `alpha=128`, `max_length=8192`, `3` epochs, `HuggingFaceH4/ultrachat_200k` replay at `0.00035`, `eval_loss=0.04814`, `eval_mean_token_accuracy=0.9932`). Reached **`1.0000` `SafeEX` (`300/300` exact solves!)** on `eval_unseen` but left `0.3000` `SafeEX` headroom on held-out `stress_eval`.
